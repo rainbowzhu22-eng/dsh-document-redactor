@@ -73,6 +73,17 @@ gh release view v1.6.0 --repo rainbowzhu22-eng/dsh-document-redactor --json isPr
 3. 按脚本末尾清单人工过一遍五格式 + 扫描页 + 删除项目；
 4. 结果回写本文件或 RELEASE-NOTES。
 
+## 四·补充：以后每次同步引擎
+
+```bash
+bash scripts/sync_engine.sh --check   # 只比对（可进 CI）
+bash scripts/sync_engine.sh           # 复制两个文件并刷新 RETURN-MERGE 哈希
+DSH_TEST_PYTHON=<venv-python> bash test/run_all.sh
+```
+
+分叉只允许出现在 `core/scripts/_vault.py`；若 DS 侧新增了 `_vault` 的用法，
+脚本末尾会提示重新评估插件版明文实现。
+
 ## 五、已知未做
 
 - 加密（`_vault.py` 仍是明文）：需先补 `cryptography` 到 `requirements.txt`，
