@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
-import { createWriteStream } from 'node:fs';
-import { mkdir, open, access, readFile, writeFile, rename } from 'node:fs/promises';
+import { openSync, closeSync } from 'node:fs';
+import { mkdir, open, access, readFile, writeFile, rename, appendFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -105,11 +105,17 @@ export class LocalRuntime {
   }
 
   launch(python, signal) {
-    const child = spawn(python, [join(PACKAGE, 'runtime.py'), 'serve', '--data-root', this.root],
-      { shell: false, windowsHide: true, detached: process.platform !== 'win32', stdio: ['pipe', 'pipe', 'pipe'] });
-    const log = createWriteStream(join(this.root, 'service.log'), { flags: 'a', mode: 0o600 });
-    log.on('error', () => terminateOwned(child));
-    child.stderr.pipe(log);
+    // HTTP send_response() logs synchronously before sending headers. A stderr
+    // pipe makes every response depend on the host JS loop draining that pipe.
+    // Inherit the log file directly, as prepare() already does: host activity
+    // must never exert pipe backpressure on the Python service.
+    const logPath = join(this.root, 'service.log');
+    const logFd = openSync(logPath, 'a', 0o600);
+    let child;
+    try {
+      child = spawn(python, [join(PACKAGE, 'runtime.py'), 'serve', '--data-root', this.root],
+        { shell: false, windowsHide: true, detached: process.platform !== 'win32', stdio: ['pipe', 'pipe', logFd] });
+    } finally { closeSync(logFd); }
     const cancel = () => terminateOwned(child);
     signal?.addEventListener('abort', cancel, { once: true });
     if (signal?.aborted) cancel();
@@ -117,7 +123,7 @@ export class LocalRuntime {
     let exited = false;
     const closed = new Promise(resolve => {
       child.once('exit', () => { exited = true; resolve(); });
-      child.once('error', () => { exited = true; log.end(); resolve(); });
+      child.once('error', () => { exited = true; resolve(); });
     });
     const ready = new Promise((resolve, reject) => {
       const lines = createInterface({ input: child.stdout });
@@ -127,7 +133,7 @@ export class LocalRuntime {
         try {
           const value = JSON.parse(line);
           if (value.type === 'ready') { clearTimeout(timer); resolve(value); }
-        } catch { log.write(line + '\n'); }
+        } catch { appendFile(logPath, line + '\n', { mode: 0o600 }).catch(() => {}); }
       });
       child.once('error', reject);
       child.once('exit', () => reject(new Error('START_FAILED')));
