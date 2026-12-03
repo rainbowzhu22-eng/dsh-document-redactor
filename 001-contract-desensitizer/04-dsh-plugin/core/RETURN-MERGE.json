@@ -39,7 +39,7 @@
     "1.6.0: contract_redactor.py / contract_sensitive_detector.py 与 desens-studio engine/vendor 逐字节一致；插件版 _vault.py 为明文实现（加密待决策），PDF 改用 Pillow 合成以兼容包内 Python 3.9。"
   ],
   "files": {
-    "SKILL.md": "5426d6701fbf27f7ae4a65533e287a20048db1078aaf2e7c02b13c0022009f0f",
+    "SKILL.md": "f845fcffc35afc6bb53a66130d6e31b06e00fe0f98500054111b1fdccddbd6e7",
     "references/使用说明.md": "267b89d7dc6e216c03865d2bfa1848a1dc87dc6c4dd86e8686c77eb6115c00e8",
     "references/第三方组件与许可声明.md": "cc98946e14db9836226e774efce09ddda80c7abb25cdaa9de8a13dc99776f1c8",
     "references/脱敏规则清单.md": "90bc3e4d7aa081801fc64e74bad2ca8c08ee48355c97ee37f70282c5a83aad0a",
@@ -57,9 +57,9 @@
     "scripts/contract_sensitive_detector.py": "75d39a69b6c8a906f2fb551c05238bd27f3557dde8a65c70e2de0cb552f6e79f",
     "scripts/contract_ui_notices.py": "6bec95f98878d9557596b6ceea662f02cab86f34c4b626fc875b725988a8f823",
     "scripts/launcher/README.md": "be24deca73ed71da7eea3133a394ecd921b24d0d4e2c79e43f9ac0e11743b209",
-    "scripts/launcher/start.py": "bc20f86c3c8e3758eb9ab0d71e280ad62eda7f88e65f9300545d233cd78d9f48",
+    "scripts/launcher/start.py": "a0748d846c44635c61f984892cbd583157bc903006ef3640e45f043e1a118529",
     "scripts/pdf_vision_ocr": "85a495d25ba90f1a9c5cddd9e40d29ee3ef6e71b3389c2bc1ebb15c1146495aa",
-    "scripts/requirements.txt": "87e7bac7d343c549e4a9659fc1e8e35cdc898912963a5da6779cf4540ea6c604",
+    "scripts/requirements.txt": "785ade687ef2bf94ea03801c3227d19d98ef6fdc40a8c9e775f0a05259616c0a",
     "scripts/contract_pixel_regions.py": "a3ffe848c1f22d198925af623daf6a866a7ebf7f9c81675131bb91e79284ee36",
     "scripts/contract_pixel_seals.py": "09873a5a2187aa0077c4bb5e87776f5171193a44006323c4e0c4ffc21577b85a",
     "scripts/contract_pixel_extra.py": "033d8d7c70aeb71f6a7a02ad2226f551ee29c0800d874d852d72232c72e2e2da",

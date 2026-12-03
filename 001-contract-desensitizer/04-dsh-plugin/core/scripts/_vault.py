@@ -14,15 +14,17 @@
 DS 端 v1.6.5 起用 Fernet 加密 mapping / 审计日志，密钥在应用数据目录的
 `vault.key`。插件端暂不启用，原因：
 
-1. `cryptography` 不在 `core/scripts/requirements.txt`（只出现在 macOS 的
-   `constraints.txt` 冻结清单里），Windows 首次准备不会装，脱敏会直接
-   ImportError——而 Windows 正是当前没有实机可验的那条线；
-2. 插件的 mapping 会被用户经「下载 JSON 格式的映射文件」直接打开，
-   落盘改密文后需要同时改下载、历史列表、内嵌还原三处读路径。
+1. 插件支持「下载 JSON 格式的映射文件」，落盘改密文后需要同时改下载、
+   历史列表、内嵌还原三处读路径，属产品行为变更，需单独发版验证；
+2. 密钥位置在插件里与 DS 不同（DS 用 `server.WORKSPACES` 的同级目录，
+   插件的数据目录由宿主传入），需要一条确定性的注入路径。
+
+注：`cryptography` 本身不是障碍——它是 `pdfminer.six` 的硬依赖，每个平台都会装到
+（2026-12-03 实测：新建 venv 只按 requirements 安装，Fernet 可直接用）。
 
 因此本模块**故意**保持明文，并在 `available()` 返回 False 表明未加密。
-若要切到真加密：用 DS 的 `_vault.py` 覆盖本文件，补齐 `key_path()`（指向
-插件数据目录）与 requirements 里的 `cryptography`，再改三处读路径。
+若要切到真加密：用 DS 的 `_vault.py` 覆盖本文件，让 `key_path()` 指向插件
+数据目录，再把三处读路径改成 `VAULT.load` / 解密后再回。
 
 边界（如实说明）
 ----------------

@@ -127,7 +127,7 @@ python3 -m venv .venv
 .venv/bin/python contract_redactor.py --selftest
 ```
 
-依赖全部是本地解析 / 渲染库（python-docx、pdfplumber、pypdf、reportlab、pypdfium2、Pillow）。首次安装依赖需要联网，安装完成后文书处理不联网。
+依赖全部是本地解析 / 渲染库（python-docx、pdfplumber、pypdf、pypdfium2、Pillow）。首次安装依赖需要联网，安装完成后文书处理不联网。
 需要 Python 3.9+（已在 3.13 上完整验证）。
 
 **Web 界面**（推荐给非技术用户）：

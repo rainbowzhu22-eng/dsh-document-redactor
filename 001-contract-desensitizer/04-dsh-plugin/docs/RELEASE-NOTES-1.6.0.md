@@ -19,7 +19,8 @@
 ## 结构性变化
 
 - **引擎不再有插件侧改动**：`core/scripts/contract_redactor.py`、`contract_sensitive_detector.py` 与 DS 端同名文件 sha256 相同；`test/engine_sync_test.py` 会在 DS 仓库可见时断言这一点，防止手改。
-- **保险库换成插件版 `_vault.py`**：API 与 DS 一致，但**明文落盘**。原因：`cryptography` 不在 `requirements.txt`（只在 macOS 的 `constraints.txt` 冻结清单里），Windows 首次准备不会装，启用加密会让 Windows 端脱敏直接 ImportError；且插件支持"下载 JSON 映射"，落盘改密文要同时改下载、历史列表、内嵌还原三处读路径。切换条件写在文件头。
+- **保险库换成插件版 `_vault.py`**：API 与 DS 一致，但**明文落盘**。原因不是缺依赖——`cryptography` 是 `pdfminer.six` 的硬依赖，每个平台都装得到（实测新建 venv 即可用 Fernet）；真正的原因是插件支持"下载 JSON 映射"，落盘改密文要同时改下载、历史列表、内嵌还原三处读路径，属于产品行为变更，需单独发版并验证。切换条件写在文件头。
+- **移除 `reportlab` 依赖**：PDF 合成改用 Pillow 后引擎已不再 import 它，但 `runtime.py` 的环境校验仍在检查它。一旦环境里是 reportlab 5.x（Python 3.9 下 import 即抛），校验会永远失败、每次启动重装。现在 requirements 与校验串都已去掉它。
 - **PDF 换 Pillow**：包内 Python 3.9 装不了 reportlab 5.x，此前 PDF 脱敏在安装包里必然失败。现在所有页统一栅格化，输出无文字层，页面尺寸按 200dpi 换算保持原尺寸。
 
 ## 验证

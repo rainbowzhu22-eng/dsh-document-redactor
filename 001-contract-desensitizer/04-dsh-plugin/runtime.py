@@ -21,7 +21,7 @@ def _progress(stage):
 def _environment_valid(python, core, windows):
     if not python.is_file():
         return False
-    check = "import docx,pdfplumber,pypdf,reportlab,pypdfium2,PIL,regex,numpy; from lxml import etree"
+    check = "import docx,pdfplumber,pypdf,pypdfium2,PIL,regex,numpy; from lxml import etree"
     if windows:
         check += ("; import importlib,onnxruntime; "
                   "[importlib.import_module('winrt.windows.' + m) for m in "
@@ -57,8 +57,7 @@ def prepare_environment(root, package, source="default"):
     _progress("installing")
     command = [str(python), "-m", "pip", "install", "--disable-pip-version-check",
                "--no-input", "--timeout", "60", "--retries", "3", "-r",
-               str(core / "scripts/requirements.txt"), "-c", str(package / "constraints.txt"),
-               "reportlab<5; python_version < '3.10'"]
+               str(core / "scripts/requirements.txt"), "-c", str(package / "constraints.txt")]
     if DOWNLOAD_SOURCES[source]:
         command.extend(["--index-url", DOWNLOAD_SOURCES[source]])
     subprocess.run(command, check=True, stdout=sys.stderr, stderr=sys.stderr)
