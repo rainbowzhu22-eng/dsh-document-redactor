@@ -29,7 +29,7 @@
 DSH_TEST_PYTHON=/path/to/venv/bin/python bash test/run_all.sh
 ```
 
-Node 48/48、Python 92/92（新增 `engine_sync_test.py` 13 项 + `pdf_raster_test.py` 1 项）。
+Node 48/48、Python 96/96（engine_sync 13 项、pdf_raster 1 项、docx_roundtrip 4 项；全部在**仅按 requirements 新建的 venv**里跑过）。
 真实链路抽查：文本文书识别→脱敏→映射；手写文本 PDF 脱敏后文字层 0 字符、页面仍为 595×842pt。
 
 ## 未覆盖 / 已知取舍
@@ -40,9 +40,9 @@ Node 48/48、Python 92/92（新增 `engine_sync_test.py` 13 项 + `pdf_raster_te
 
 ## 安装
 
-下载 `dsh-document-redactor-1.6.0.tgz`（494464 字节，49 个文件），在 DSH「插件 → 添加插件」填入完整路径；
+下载 `dsh-document-redactor-1.6.0.tgz`（494620 字节，49 个文件），在 DSH「插件 → 添加插件」填入完整路径；
 升级前保留已有原件、映射文件与插件数据目录。
 
-SHA-256：`a9d16b93b98cb0c35947b89d8085c920d366e95972fa2aa23bc0a637801f15ce`
+SHA-256：`f328acb9d6afb5c1edf99bd1f272eefe7593be973b2a1537cff27f09b79c623f`
 
 打包脚本：`bash scripts/prepare_release.sh`（清缓存 → pack → 断言包内无 `__pycache__`/`.pyc` → 打印 sha256）。
