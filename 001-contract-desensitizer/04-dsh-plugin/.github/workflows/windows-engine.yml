@@ -1,0 +1,54 @@
+name: windows-engine
+
+# 历史上 Windows 侧一直"待实机验证"却没人跑。这个工作流用真的 windows runner
+# 跑 Python 回归，至少把"能不能装依赖、导入、跑通引擎"从猜测变成证据；
+# GUI 安装与首次准备仍需人工（见 scripts/windows_verify.ps1）。
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '001-contract-desensitizer/04-dsh-plugin/core/**'
+      - '001-contract-desensitizer/04-dsh-plugin/test/**'
+      - '001-contract-desensitizer/04-dsh-plugin/runtime.py'
+      - '.github/workflows/windows-engine.yml'
+
+jobs:
+  regression:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: 001-contract-desensitizer/04-dsh-plugin
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.9'
+          cache: pip
+
+      - name: 安装依赖（含 Windows OCR / WinRT）
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r core/scripts/requirements.txt
+
+      - name: 语法与导入检查
+        run: |
+          python -m py_compile core/scripts/*.py runtime.py rules_check.py presentation.py
+          python -c "import sys; sys.path.insert(0,'core/scripts'); import contract_sensitive_detector, contract_redactor, _vault; print('import ok')"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Node 回归
+        env:
+          DSH_TEST_PYTHON: python
+        run: node --test "test/*.mjs"
+
+      - name: Python 回归
+        env:
+          DS_ENGINE_VENDOR: ''
+        run: |
+          $env:PYTHONPATH='test'
+          python -m unittest discover -s test -p '*_test.py' -v
