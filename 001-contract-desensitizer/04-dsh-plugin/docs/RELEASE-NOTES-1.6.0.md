@@ -1,6 +1,6 @@
 # 文书脱敏工作台 v1.6.0
 
-检测与改写引擎同步到 Desens Studio 1.7.1（`engine/vendor/`），两个引擎文件**逐字节一致**；PDF 合成从 reportlab 换成 Pillow。本版不发 Windows 包。
+检测与改写引擎同步到 Desens Studio 1.7.2（`engine/vendor/`），两个引擎文件**逐字节一致**；PDF 合成从 reportlab 换成 Pillow。本版不发 Windows 包。
 
 ## 修了什么（每条都补了回归用例）
 
@@ -14,7 +14,7 @@
 | `2020.03 — 2025.09` | 被吃成 `[日期#1]25.09`，**原文被破坏** | 不再截断 |
 | `…人民团体和商会应当依法登记` | 整句当机构名替换 | 不再误判 |
 
-另同步：机构字号简称只对企业类主体生成、排除通用词字号；DOCX 表格按列头识别姓名列；PDF 掩码文字改用系统中文字体并按白块宽度自动缩字号。
+另同步：**IP 地址默认纳入识别**（DS v1.7.2 拍板：三段版本号 1.2.3 与日期不误伤，四段版本号仍可能命中，复核页可单条取消）；机构字号简称只对企业类主体生成、排除通用词字号；DOCX 表格按列头识别姓名列；PDF 掩码文字改用系统中文字体并按白块宽度自动缩字号。
 
 ## 结构性变化
 
@@ -40,9 +40,9 @@ Node 48/48、Python 96/96（engine_sync 13 项、pdf_raster 1 项、docx_roundtr
 
 ## 安装
 
-下载 `dsh-document-redactor-1.6.0.tgz`（494620 字节，49 个文件），在 DSH「插件 → 添加插件」填入完整路径；
+下载 `dsh-document-redactor-1.6.0.tgz`（494836 字节，49 个文件），在 DSH「插件 → 添加插件」填入完整路径；
 升级前保留已有原件、映射文件与插件数据目录。
 
-SHA-256：`f328acb9d6afb5c1edf99bd1f272eefe7593be973b2a1537cff27f09b79c623f`
+SHA-256：`d8f4392bd02c6e4cd42a9c02c01886c68736efbdf1b4cc05aa54e79dad6cc7b4`
 
 打包脚本：`bash scripts/prepare_release.sh`（清缓存 → pack → 断言包内无 `__pycache__`/`.pyc` → 打印 sha256）。

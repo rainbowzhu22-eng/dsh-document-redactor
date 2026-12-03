@@ -448,8 +448,12 @@ TYPE_META: Dict[str, TypeMeta] = {
     "CASE_NO": TypeMeta("CASE_NO", "案件号/公文字号", "法律信息", "medium", 2, 2, priority=54),
     # ---- 凭据（block 级）----
     "SECRET": TypeMeta("SECRET", "密钥/凭据", "凭据信息", "high", 0, 0, mask_fn=_mask_secret, priority=99),
-    # ---- 网络信息（默认关闭，可在规则清单中开启）----
-    "IPV4": TypeMeta("IPV4", "IP 地址", "网络信息", "low", 0, 0, mask_fn=_mask_ipv4, priority=26, enabled=False),
+    # ---- 网络信息（MAC 仍默认关闭，可在规则清单中开启）----
+    # 🔴 IPV4 自 v1.7.2 默认启用（2026-12-03 验收拍板：IP 纳入识别，红线 E2 判据
+    #    「回扫 0 命中」才能成立）。RegexSpec 带 0-255 校验 + 边界断言，三段
+    #    （版本号 1.2.3 / 日期 2026.12.03）不匹配；四段版本号误报属可接受面，
+    #    复核页可单条取消。
+    "IPV4": TypeMeta("IPV4", "IP 地址", "网络信息", "low", 0, 0, mask_fn=_mask_ipv4, priority=26),
     "MAC_ADDRESS": TypeMeta("MAC_ADDRESS", "MAC 物理地址", "网络信息", "low", 0, 0, mask_fn=_mask_mac, priority=25, enabled=False),
     # ---- 其他 ----
     "URL": TypeMeta("URL", "网址链接", "其他", "low", 0, 0, priority=24),

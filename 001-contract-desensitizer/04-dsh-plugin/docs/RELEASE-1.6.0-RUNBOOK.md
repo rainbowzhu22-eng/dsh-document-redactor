@@ -38,7 +38,7 @@ gh release create v1.6.0 \
   --prerelease
 ```
 
-安装包：49 文件 / 494,620 字节 / sha256 `f328acb9d6afb5c1edf99bd1f272eefe7593be973b2a1537cff27f09b79c623f`。
+安装包：49 文件 / 494,836 字节 / sha256 `d8f4392bd02c6e4cd42a9c02c01886c68736efbdf1b4cc05aa54e79dad6cc7b4`。
 重新构建：`bash scripts/prepare_release.sh`。
 
 ## 三、Windows 验收

@@ -54,7 +54,7 @@
     "scripts/contract_redaction_policy.py": "a446588d551e86d597503c796a28c582bc7a6c40dca0945d5104bfdc1bbd3349",
     "scripts/contract_redactor.py": "404c3e9f6b9cba094e2d1a9cc9c9145f0dfc9ebba540eaf2f9498baa2a12eb40",
     "scripts/contract_review_ext.py": "77a6eeac28ad90708cf6f0bd8d602a0338b189cb2031fe4581da169e72827ddf",
-    "scripts/contract_sensitive_detector.py": "75d39a69b6c8a906f2fb551c05238bd27f3557dde8a65c70e2de0cb552f6e79f",
+    "scripts/contract_sensitive_detector.py": "fe08cd5861681f44782c8c41c6fe651dbb2ccd297b204068a0ac6410514a733d",
     "scripts/contract_ui_notices.py": "6bec95f98878d9557596b6ceea662f02cab86f34c4b626fc875b725988a8f823",
     "scripts/launcher/README.md": "be24deca73ed71da7eea3133a394ecd921b24d0d4e2c79e43f9ac0e11743b209",
     "scripts/launcher/start.py": "a0748d846c44635c61f984892cbd583157bc903006ef3640e45f043e1a118529",
