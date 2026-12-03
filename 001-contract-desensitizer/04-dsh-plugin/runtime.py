@@ -68,7 +68,21 @@ def prepare_environment(root, package, source="default"):
     _progress("ready")
 
 
+def _force_utf8_stdio():
+    """子进程 stdout/stderr 固定 UTF-8。
+
+    Windows 上 Python 把管道 stdout 绑到代码页（cp936/GBK），非 ASCII 会抛
+    UnicodeEncodeError；这里只保证协议行永远是合法 UTF-8，不改变既有输出。
+    """
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass
+
+
 def main():
+    _force_utf8_stdio()
     parser = argparse.ArgumentParser()
     parser.add_argument("action", choices=["prepare", "serve"])
     parser.add_argument("--data-root", required=True)
