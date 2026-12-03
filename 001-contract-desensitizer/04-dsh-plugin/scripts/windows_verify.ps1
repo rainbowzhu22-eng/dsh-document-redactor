@@ -47,13 +47,38 @@ $win = & $Python -c "import sys;sys.path.insert(0,'$($core -replace '\\','/')');
 Step "Windows OCR 后端可用" ($win -match 'ok') ($win | Out-String)
 
 Write-Host "== 3. 引擎回归 =="
-Push-Location $PluginDir
-$env:PYTHONPATH = 'test'
-$env:DS_ENGINE_VENDOR = ''
-$out = & $Python -m unittest discover -s test -p '*_test.py' 2>&1 | Out-String
-Remove-Item Env:\PYTHONPATH -ErrorAction SilentlyContinue
-Pop-Location
-Step "Python 回归全绿" ($out -match '^OK' -or $out -match 'Ran \d+ tests[\s\S]*OK') ($out -split "`n" | Select-Object -Last 12 | Out-String)
+# 安装包按 package.json 的 files 白名单发布，不含 test/；只有源码仓库里才有。
+if (Test-Path (Join-Path $PluginDir "test")) {
+  Push-Location $PluginDir
+  $env:PYTHONPATH = 'test'
+  $env:DS_ENGINE_VENDOR = ''
+  $out = & $Python -m unittest discover -s test -p '*_test.py' 2>&1 | Out-String
+  Remove-Item Env:\PYTHONPATH -ErrorAction SilentlyContinue
+  Pop-Location
+  Step "Python 回归全绿" ($out -match '\bOK\b') ($out -split "`n" | Select-Object -Last 12 | Out-String)
+} else {
+  Write-Host "  未找到 test/（安装包不含测试），改跑内联冒烟"
+  $smoke = @"
+import sys, os, tempfile
+sys.path.insert(0, r'$core')
+import contract_sensitive_detector as D, contract_redactor as R
+tmp = tempfile.mkdtemp()
+src = os.path.join(tmp, 'a.txt')
+open(src, 'w', encoding='utf-8').write('1. 孙浩然  手机 13800138000\n')
+out = os.path.join(tmp, 'out.txt')
+r = R.redact_file(source=src, selection={'enabled_types': sorted(D.TYPE_META)},
+                  out_path=out, restore_mode=True, write_log=True, allow_no_replacements=True)
+red = open(out, encoding='utf-8').read()
+assert '孙浩然' not in red, red
+assert '13800138000' not in red, red
+back = os.path.join(tmp, 'back.txt')
+R.restore_file(source=out, out_path=back, mapping_path=out + '.mapping.json')
+assert '孙浩然' in open(back, encoding='utf-8').read()
+print('SMOKE OK applied=%d' % r['applied'])
+"@
+  $res = $smoke | & $Python - 2>&1 | Out-String
+  Step "引擎冒烟（脱敏 + 还原）" ($res -match 'SMOKE OK') $res
+}
 
 Write-Host "== 4. 仍需人工的 GUI 闭环 =="
 @'
