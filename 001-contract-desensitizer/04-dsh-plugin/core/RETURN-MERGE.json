@@ -68,7 +68,7 @@
     "scripts/contract_xlsx_ui.py": "49fccee4affaf3b69fdd9464fe1beb79f15a032aa082ab179f3b676e821f3ab3",
     "scripts/contract_xlsx_amounts.py": "98c58102e13a00e3598a8c9ea018d4c1687d5dd01e16cec46702e3bf215afa77",
     "scripts/contract_export_errors.py": "4a2f663f5568d85a15bf55f4ed8f89813b70c97e880e3f622101687b55a0a940",
-    "scripts/_vault.py": "d2ac6ffe86bead4c1f948353eae337e2bf626297d6f219a49584d408c8e65079"
+    "scripts/_vault.py": "6b0df886fb67442132662d3a17f2ebeb05bf58b1bdd6a87d4aed5b8b14d74067"
   },
   "adapter_fix": "client.js: allow native mapping confirmation dialogs in the local processing iframe",
   "contribution_20261112": {
