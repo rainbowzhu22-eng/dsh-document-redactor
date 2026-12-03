@@ -62,6 +62,9 @@ from datetime import datetime
 from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Tuple
 from urllib.parse import urlsplit
 
+# 🔴 mapping 含「占位符↔原文」真值表，统一走本地保险库加密落盘。
+import _vault as VAULT
+
 __version__ = "1.3.0"
 ENGINE_NAME = "offline-rule-detector"
 
@@ -129,6 +132,26 @@ SURNAMES = set(
 # 姓名右边界：命中这些字/标点才认为姓名到此为止，避免把「张三丰有限公司」切成「张三是本」
 NAME_BOUNDARY = set("，。；、：？！（）()[]「」『』《》〈〉“”‘’ \t\r\n·-—_/\\\u3000")
 NAME_TAIL_WORDS = ("先生", "女士", "小姐", "同志", "老师", "教授", "医生", "律师", "的", "等", "与", "和", "及")
+
+# 姓名后面直接跟的下一个字段标签。PDF / 表格文本抽出来常常没有空格：
+# 「联系人：黄志远手机：【138…】」——姓名与「手机」相邻，若不在这里截断，
+# 要么整条漏检（黄志远），要么把标签吞进姓名（「林晓手机」，2026-12-03 实测）。
+NAME_FIELD_TAILS = (
+    "手机", "电话", "座机", "传真", "身份证", "证件号", "护照", "邮箱", "邮件",
+    "地址", "住址", "账号", "帐号", "开户行", "微信", "部门", "职务", "岗位",
+    "单位", "公司", "日期", "时间", "金额", "备注", "签字", "盖章",
+)
+_NAME_TAIL_ALL = NAME_TAIL_WORDS + NAME_FIELD_TAILS
+
+# 🔴 「负责人：李晓红，手机：139…」——并列姓名解析把「手机」当第二个人名
+# （实测整串变成 [[自然人姓名#2]号码#1]，占位符被套两层）。这些字段标签词
+# 永远不是人名：在并列 run 闸门里一票否决，宁漏勿错（漏了走别的路径捡）。
+_FIELD_VALUE_LABELS = frozenset({
+    "手机", "电话", "座机", "传真", "邮箱", "邮件", "微信", "QQ", "地址",
+    "住址", "账号", "帐号", "卡号", "证件", "护照", "工号", "编号", "备注",
+    "身份证", "银行卡", "开户行", "联系方式", "邮编", "网址", "网站", "职务",
+    "部门", "岗位", "单位", "部门", "日期", "时间", "金额", "签字", "盖章",
+})
 
 # 组织机构名：强后缀（可独立判定）/ 弱后缀（需更高门槛）
 ORG_SUFFIX_STRONG = (
@@ -1778,6 +1801,10 @@ NAME_LABELS = (
     "角色", "人员", "代表",
     # 表单字段
     "主持人", "主播", "艺人", "代言人", "嘉宾", "对接人", "接口人", "资源方",
+    # 表单类字段（制表人/审核人等）：**必须带冒号**才算，见 _FORM_LABELS。
+    # 实测「制表人：赵敏，联系电话：…」里赵敏一直漏检 —— 这组标签原先不在表里。
+    "制表人", "填表人", "编制人", "审核人", "审批人", "复核人", "录入人", "登记人",
+    "报送人", "填单人", "校验人", "批准人",
 )
 # 重要：正则的 | 是**有序**匹配；长标签必须在前面，否则短标签先匹配掉
 NAME_LABELS = tuple(sorted(NAME_LABELS, key=len, reverse=True))
@@ -1810,9 +1837,15 @@ _TEAM_LABELS = (
     "审计组", "谈判组", "工作组", "项目组", "专项组", "小组", "团队",
     "参会人员", "参加人员", "出席人员", "与会人员",
 )
-# 必须紧跟冒号的标签 = 当事方 + 团队/小组类
-_COLON_LABELS = tuple(sorted(set(_PARTY_LABELS) | set(_TEAM_LABELS), key=len, reverse=True))
-_OTHER_LABELS = tuple(x for x in NAME_LABELS if x not in _PARTY_LABELS)
+# 表单类字段：**必须紧跟冒号**。「制表人：赵敏」是表单写法，但正文里
+# 「审核人认为…」「填表人需注意…」很常见，冒号可选会把后半句当人名。
+_FORM_LABELS = ("制表人", "填表人", "编制人", "审核人", "审批人", "复核人",
+                "录入人", "登记人", "报送人", "填单人", "校验人", "批准人")
+# 必须紧跟冒号的标签 = 当事方 + 团队/小组类 + 表单类
+_COLON_LABELS = tuple(sorted(set(_PARTY_LABELS) | set(_TEAM_LABELS) | set(_FORM_LABELS),
+                             key=len, reverse=True))
+_OTHER_LABELS = tuple(x for x in NAME_LABELS
+                      if x not in _PARTY_LABELS and x not in _FORM_LABELS)
 _STRONG_NO_COLON_NAME_LABELS = frozenset({
     "法定代表人", "法人代表", "联系人", "授权代表", "签约代表", "经办人", "承办人",
     "签字", "签名", "署名", "姓名", "受托人", "委托人", "代理人", "开户名", "户名",
@@ -1822,6 +1855,18 @@ _STRONG_NO_COLON_NAME_LABELS = frozenset({
     "内容负责人", "运营负责人", "客户负责人", "客户经理", "法务负责人", "法务合规",
     "艺人商务", "舆情值班", "销售代表", "主要联系人", "业务联系人", "账单联系人",
     "主持人", "主播", "艺人", "代言人", "嘉宾", "对接人", "接口人", "资源方",
+})
+
+# 允许「姓氏表未收录也放行」的标签：必须是**明确指向个人**的标签。
+# 刻意不收「代表 / 角色 / 人员 / 员工 / 甲方 / 乙方」——「代表」会命中「代表大会」，
+# 放行后把「由省、自治区、直辖市」当成人名（2026-12-02 实测 xlsx 组织架构）。
+_PERSON_GRANT_LABELS = frozenset(_STRONG_NO_COLON_NAME_LABELS) | {
+    "负责人", "姓名", "当事人", "劳动者",
+}
+# 行政区划常见的 2~4 字片段：即便紧跟人名字样也不当人名。
+_NON_NAME_ADMIN_WORDS = frozenset({
+    "自治区", "直辖市", "特别行政区", "自治州", "自治县", "地级市", "县级市",
+    "由省", "各省", "省市", "市县", "乡村",
 })
 
 _PAREN = r"(?:\s*[（(【][^)）】]{0,12}[）)】])?"
@@ -1860,12 +1905,14 @@ _ACTION_CONTEXT_NAME_RE = re.compile(
 )
 # 当事人列表常写「4. 宋学璞（与实际控制人合称为“创始人”），身份证号码：…」——
 # 没有「姓名：」之类的标签，标签路径整条不触发。限定为「行首编号 + 姓名 +
-# 可选括号定义 + 紧跟证件号字段」，条款编号后的普通行文没有证件号，不会命中。
+# 可选括号定义 + 紧跟证件号/联系方式字段」，条款编号后的普通行文没有这些字段，
+# 不会命中。联系方式类是 2026-12-03 补的：联系人清单「1. 孙浩然  手机 138…」
+# 这种一行一人的 txt/docx 此前整列漏检。
 _PARTY_LIST_NAME_RE = re.compile(
     r"(?m)^[ \t]*(?:\(?\d{1,2}[).．、]|[一二三四五六七八九十]{1,3}[、.．])[ \t]*"
     r"(?P<name>" + _SURNAME_PATTERN + r"[\u4e00-\u9fff]{1,2})"
     r"(?=[ \t]*(?:\([^()\n]{1,40}\))?[ \t]*[，,：:;；]?[ \t]*"
-    r"(?:身份证|居民身份证|证件号|护照号))"
+    r"(?:身份证|居民身份证|证件号|护照号|手机|电话|邮箱|邮箱|电子邮箱|银行卡|账号|帐号|微信))"
 )
 
 
@@ -1984,12 +2031,19 @@ class PersonNameDetector:
                         continue
                     name = run_txt[:L]
                     rest = run_txt[L:]
+                    # 字段标签词不是人名（「…李晓红，手机：139…」的「手机」），
+                    # 且后面跟的多半是字段值，整条并列到此为止
+                    if name in _FIELD_VALUE_LABELS:
+                        break
                     action_tail = strong_noncolon_label and any(
                         rest.startswith(word) for word in _NAME_ACTION_TAILS
                     )
                     if (rest and rest[0] not in NAME_BOUNDARY and
-                            not any(rest.startswith(w) for w in NAME_TAIL_WORDS) and
+                            not any(rest.startswith(w) for w in _NAME_TAIL_ALL) and
                             not action_tail):
+                        continue
+                    # 姓名把字段标签吞进来了（「林晓手机」）→ 这个长度不成立，回去试更短的
+                    if any(name.endswith(w) and len(name) > len(w) for w in NAME_FIELD_TAILS):
                         continue
                     # 职务/角色词不是人名，且不应再往短截（避免「项目经理」→「项目」）
                     if name in NAME_LABELS or name in ORG_STOPWORDS or any(w in name for w in ROLE_WORDS):
@@ -1998,15 +2052,32 @@ class PersonNameDetector:
                     if name in NAME_STOPWORDS:
                         break
                     surname_hit = name[0] in SURNAMES or name[:2] in COMPOUND_SURNAMES
+                    label_granted = False
                     if not surname_hit:
-                        break  # 姓氏不命中就别再短截了，通常是机构名或普通词
+                        # 🔴 「姓名：原高伟」这类**带冒号的强标签**，标签本身已经把
+                        #    该片段限定成人名，此时姓氏表只起「排除」作用、不该一票否决。
+                        #    实测姓氏表缺「原/敬/练/笪…」等真姓，导致整条漏检（2026-12-02）。
+                        #    仅在 strict（有冒号）且长度 2~4 个汉字时放行，置信度扣 0.1。
+                        #    标签必须是**明确的人名标签**：「代表」会命中「代表大会」，
+                        #    放行后把「由省、自治区、直辖市」全当成人名（2026-12-02 实测）。
+                        if (strict and 2 <= L <= 4 and label_key in _PERSON_GRANT_LABELS and
+                                name not in _NON_NAME_ADMIN_WORDS and
+                                not any(word in name for word in ROLE_WORDS) and
+                                not any(c.isdigit() or c.isascii() for c in name)):
+                            label_granted = True
+                        else:
+                            break  # 姓氏不命中就别再短截了，通常是机构名或普通词
                     conf = 0.78
+                    if label_granted:
+                        conf -= 0.10
                     if not strict:
                         conf -= 0.08
                     if k == 0:
-                        reasons = [f"标签「{label_key or label}」后出现中文人名", "姓氏命中常见姓氏表"]
+                        reasons = [f"标签「{label_key or label}」后出现中文人名"]
                     else:
-                        reasons = [f"标签「{label_key or label}」后顿号并列的第 {k + 1} 位姓名", "姓氏命中常见姓氏表"]
+                        reasons = [f"标签「{label_key or label}」后顿号并列的第 {k + 1} 位姓名"]
+                    reasons.append("姓氏表未收录，由强标签上下文放行" if label_granted
+                                   else "姓氏命中常见姓氏表")
                     if cue and re.search(r"身份证|证件号|手机号|联系电话|住址|联系方式", text[rpos + L:rpos + L + 30]):
                         conf += 0.1
                         reasons.append("后续紧跟证件/联系方式")
@@ -2057,7 +2128,52 @@ class PersonNameDetector:
                 ["姓氏命中常见姓氏表", "姓名位于“由……负责/确认”等动作语境"], name,
                 {"action_context": True},
             ))
+        out.extend(self._bare_name_lines(text, out))
         return out
+
+    # 联系方式 / 证件标签：出现即说明相邻那行很可能是「姓名」而非正文。
+    _CONTACT_CUE_RE = re.compile(
+        r"联系电话|联系方式|手机号|手机|电话|电子邮箱|邮箱|E-?mail|身份证|证件号|"
+        r"住址|地址|微信|QQ|工号", re.I)
+
+    def _bare_name_lines(self, text: str, found: List[RawMatch]) -> List[RawMatch]:
+        """整行就是一个姓名（简历首行、名单、表格姓名列）。
+
+        这类位置没有任何标签，靠「相邻行含联系方式/证件标签」佐证才采纳：
+        要么该行是全文第一个非空行（简历版式），要么姓氏命中常见姓氏表。
+        🔴 单纯「2~3 个汉字成行」就报姓名会把正文短句全变成人名，故必须佐证。
+        """
+        lines = list(_iter_text_lines(text))
+        extra: List[RawMatch] = []
+        first_nonempty_seen = False
+        for idx, (pos, raw) in enumerate(lines):
+            stripped = raw.strip()
+            lead = len(raw) - len(raw.lstrip())
+            is_first = not first_nonempty_seen
+            if stripped:
+                first_nonempty_seen = True
+            if not (2 <= len(stripped) <= 3) or not all("\u4e00" <= c <= "\u9fff" for c in stripped):
+                continue
+            if stripped in NAME_STOPWORDS or any(w in stripped for w in ROLE_WORDS):
+                continue
+            if stripped in NAME_LABELS or stripped in ORG_STOPWORDS:
+                continue
+            if any(m.start <= pos + lead and pos + lead + len(stripped) <= m.end for m in found):
+                continue
+            window = "\n".join(r for _p, r in lines[max(0, idx - 2):idx + 3])
+            if not self._CONTACT_CUE_RE.search(window.replace(stripped, "", 1)):
+                continue
+            surname_hit = stripped[0] in SURNAMES or stripped[:2] in COMPOUND_SURNAMES
+            if not (surname_hit or is_first):
+                continue
+            conf = 0.72 if surname_hit else 0.64
+            extra.append(RawMatch(
+                "PERSON_NAME", pos + lead, pos + lead + len(stripped), conf,
+                ["整行仅一个姓名" + ("（全文首行）" if is_first and not surname_hit else ""),
+                 "相邻行含联系方式/证件标签"],
+                stripped, {"bare_line": True, "surname_hit": surname_hit},
+            ))
+        return extra
 
 
 # 英语争议解决角色标签：长标签在前，避免 Counsel 吃掉 Counsel for the Claimant。
@@ -3544,6 +3660,12 @@ class OrgNameDetector:
             # 反语境词——剔除末尾后缀后的 body 含叙述词则拒绝
             # （`部分分公司` body=`部分`；`最终报送人民银行` body=`最终报送人民`）。
             body = value[:len(value) - len(suffix)]
+            # 🔴 叙述片段冒充机构名：真机构名几乎不含「的」，而「民间性有机统一基本
+            #    特征的人民团体和商会」「全国性的文艺家协会」这类句子片段会因尾部
+            #    「商会/协会」被强后缀锚定（实测 conf 0.88，替换后整句被吃）。
+            #    判据：出现「的」且其左侧是 ≥3 字的描述 → 拒绝（2026-12-02）。
+            if "的" in value and len(value.rsplit("的", 1)[0]) >= 3:
+                continue
             if _org_has_only_enumeration_prefix(body):
                 continue
             if any(value.endswith(term) for term in ORG_GENERIC_NON_ENTITIES):
@@ -3911,6 +4033,106 @@ class TableAmountDetector:
                 out.append(RawMatch("AMOUNT", sel_start, sel_start + len(value), conf,
                                     [why, f"表格第 {ti} 张第 {ri} 行第 {c} 列（列头定位）"],
                                     value, {"table": ti, "row": ri, "col": c}))
+        return out
+
+
+# 列头命中这些词 → 该列是「姓名列」，列下单元格按人名处理（DOCX 表格）。
+PERSON_COL_HEADERS = (
+    "姓名", "名字", "联系人", "负责人", "经办人", "对接人", "客户经理", "项目经理",
+    "法定代表人", "法人代表", "员工姓名", "成员姓名", "签署人", "代表人", "收件人",
+    "联系人姓名", "客户姓名", "甲方联系人", "乙方联系人", "业务联系人",
+)
+# 列头里允许出现但不算姓名列的干扰词（避免「项目负责人意见」被当成姓名列）
+_PERSON_HEADER_EXTRA = set("（()）:：/、 ")
+
+
+def _is_person_header(cell: str) -> bool:
+    """该单元格是否为「姓名类列头」——列头词须几乎占满整格。"""
+    t = _HEADER_STRIP_RE.sub("", cell or "")
+    if not (2 <= len(t) <= 8):
+        return False
+    for w in PERSON_COL_HEADERS:
+        if t == w:
+            return True
+        if w in t and len(t.replace(w, "", 1)) <= 2:
+            return True
+    return False
+
+
+class TablePersonNameDetector:
+    """按表格列头识别「姓名列」里的人名（DOCX 表格）。
+
+    背景：姓名本身没有可校验的固定形状，靠标签只能抓到带「姓名：」的那几处；
+    表格里姓名是一个独立单元格、既无标签也无邻字，正文正则一条都抓不到
+    （实测员工名册、客户清单整列漏脱敏）。这里用列头语义补上。
+    """
+
+    type_id = "PERSON_NAME"
+
+    def run(self, ctx: ScanContext) -> List[RawMatch]:
+        blocks = getattr(ctx, "blocks", None) or []
+        if not blocks:
+            return []
+        text = ctx.text
+        pos = 0
+        rows: Dict[Tuple[int, int], List[Tuple[int, int, int, int]]] = {}
+        for b in blocks:
+            t = (getattr(b, "text", "") or "").rstrip("\n")
+            ln = len(NormalizedText(t).norm)
+            ref = getattr(b, "table_ref", None)
+            if ref is not None and ln:
+                ti, ri, c_start, c_span = ref
+                rows.setdefault((ti, ri), []).append((c_start, c_span, pos, pos + ln))
+            pos += ln + 1
+        if not rows:
+            return []
+
+        # 列头行：整行都是短标签、含姓名类列头、且不含纯数字单元格
+        header_rows: set = set()
+        name_cols: Dict[int, set] = {}
+        for (ti, ri), cells in rows.items():
+            if len(cells) < 2:
+                continue
+            if not all(len(_HEADER_STRIP_RE.sub("", text[s:e])) <= 14 for _c, _sp, s, e in cells):
+                continue
+            if _row_has_number(cells, text):
+                continue
+            hits = [(c, sp) for c, sp, s, e in cells if _is_person_header(text[s:e])]
+            if not hits:
+                continue
+            header_rows.add((ti, ri))
+            bucket = name_cols.setdefault(ti, set())
+            for c, sp in hits:
+                bucket.update(range(c, c + sp))
+        if not name_cols:
+            return []
+
+        out: List[RawMatch] = []
+        for (ti, ri), cells in rows.items():
+            if (ti, ri) in header_rows:
+                continue
+            cols = name_cols.get(ti)
+            if not cols:
+                continue
+            for c, sp, s, e in cells:
+                if not any(x in cols for x in range(c, c + sp)):
+                    continue
+                raw = text[s:e]
+                value = re.sub(r"\s+", "", raw)
+                if not (2 <= len(value) <= 4) or not all("\u4e00" <= ch <= "\u9fff" for ch in value):
+                    continue
+                if value in NAME_STOPWORDS or value in NAME_LABELS:
+                    continue
+                if any(w in value for w in ROLE_WORDS):
+                    continue
+                if any(value.endswith(suf) for suf in ("公司", "集团", "部", "局", "处", "科", "室")):
+                    continue
+                lead = len(raw) - len(raw.lstrip())
+                out.append(RawMatch(
+                    "PERSON_NAME", s + lead, s + lead + len(value), 0.80,
+                    ["表格姓名列（列头定位）", f"表格第 {ti} 张第 {ri} 行第 {c} 列"],
+                    value, {"table": ti, "row": ri, "col": c, "table_name": True},
+                ))
         return out
 
 
@@ -4312,9 +4534,12 @@ def build_detectors(custom_specs: Sequence[RegexSpec] = ()) -> List[Any]:
             conf_ok=0.72, conf_weak=0.72,
         ),
         # ---------------- 日期 ----------------
+        # 数字日期：**分隔符两侧不允许空白**。旧写法 `\s?[-/.]\s?` 会把
+        # 「2020.03 — 2025.09」这种任职区间吃成「2020.03 - 20」（2026-12-02 实测，
+        # 还原后年份消失、语义被破坏）。中文「2026 年 11 月 1 日」由下一条规则负责。
         RegexSpec(
             "DATE",
-            r"(?:19|20)\d{2}\s?[年\-/.]\s?\d{1,2}\s?[月\-/.]\s?\d{1,2}\s?日?",
+            r"(?:19|20)\d{2}[年\-/.]\d{1,2}[月\-/.]\d{1,2}\s?日?",
             conf_ok=0.62, conf_weak=0.42, validator=_date_syntax_valid,
             ok_reason="日历日期有效", weak_reason="日历日期无效",
         ),
@@ -4540,6 +4765,8 @@ def build_detectors(custom_specs: Sequence[RegexSpec] = ()) -> List[Any]:
     detectors.append(OrgNameDetector())
     # 表格列对齐的金额识别（列头是「金额/单价/合计」的整列数字）
     detectors.append(TableAmountDetector())
+    # 表格姓名列（列头是「姓名/联系人/负责人」的整列人名）
+    detectors.append(TablePersonNameDetector())
     return detectors
 
 
@@ -4816,6 +5043,32 @@ def _strip_org_variants(name: str) -> List[str]:
                 out.append(name[: -len(suf)])
             break
     return out
+
+
+# 允许用「字号」当简称的主体后缀（企业类）。协会/学会/基金会/研究院/大学/医院/中心
+# 的「字号」往往是通用词（科学技术 / 社会科学 / 工程技术），替换会误伤正文同名通用词。
+_ORG_ALIAS_ENTERPRISE_MARKERS = (
+    "公司", "集团", "厂", "事务所", "银行", "信用社", "合作社", "个体工商户",
+    "经营部", "商行", "门市部", "分店", "专卖店",
+)
+# 这些「字号」单独出现时不能当机构简称（通用词，正文各处都会出现）。
+_ORG_ALIAS_GENERIC_CORES = {
+    "科学技术", "技术", "科技", "管理", "服务", "发展", "建设", "咨询", "贸易", "实业",
+    "投资", "控股", "文化", "传媒", "网络", "信息", "电子", "机械", "生物", "医药",
+    "能源", "环保", "新材料", "智能", "数字", "数据", "金融", "资本", "资产", "国际",
+    "中国", "中华", "全国", "国家", "人民", "中央", "社会主义", "社会科学", "工程技术",
+}
+
+
+def _org_alias_core_allowed(full_name: str) -> bool:
+    """该机构的「字号」能否安全地当作简称替换。
+
+    仅企业类主体放行；并把通用词字号排除（见 _ORG_ALIAS_GENERIC_CORES）。
+    """
+    name = (full_name or "").strip()
+    if not name:
+        return False
+    return any(name.endswith(m) for m in _ORG_ALIAS_ENTERPRISE_MARKERS)
 
 
 def org_core(name: str) -> str:
@@ -5462,12 +5715,17 @@ class DetectorEngine:
                         continue                                   # ④ 通名 / 地名 / 纯后缀
                     alts.append((alias, 0.86, "无关键词括号定义"))
             # 2) 字号 / 字号+公司
-            core = org_core(_norm_key(om.value))
-            if len(core) >= 4:
-                alts.append((core, 0.72, "字号"))
-                alts.append((core + "公司", 0.7, "字号+公司"))
-            elif len(core) >= 2:
-                alts.append((core, 0.66, "字号"))
+            # 🔴 只给**企业类主体**生成字号简称，且字号不能是通用词。
+            #    实测「中国科学技术协会」的字号是「科学技术」，一旦当简称替换，
+            #    会把正文里的「科学技术部」「军委科学技术委员会」整片吃掉；
+            #    「中国人民对外友好协会」则被切出「外友好协会」这种断头简称。
+            core = org_core(_norm_key(om.value)) if _org_alias_core_allowed(om.value) else ""
+            if core and core not in _ORG_ALIAS_GENERIC_CORES:
+                if len(core) >= 4:
+                    alts.append((core, 0.72, "字号"))
+                    alts.append((core + "公司", 0.7, "字号+公司"))
+                elif len(core) >= 2:
+                    alts.append((core, 0.66, "字号"))
 
             full_key = _norm_key(om.value)
             for alt, conf, why in alts:
@@ -5942,8 +6200,7 @@ def write_mapping(report: Dict[str, Any], path: str) -> Dict[str, Any]:
         "entities": entities,
         "items": items,
     }
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(payload, f, ensure_ascii=False, indent=2)
+    VAULT.dump(payload, path)   # 真值表加密落盘：cat 到的不再是原文
     return payload
 
 

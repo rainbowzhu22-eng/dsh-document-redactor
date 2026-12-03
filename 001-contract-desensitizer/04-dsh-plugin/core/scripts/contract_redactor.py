@@ -58,6 +58,9 @@ from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
+# 🔴 mapping/审计日志含「占位符↔原文」真值表，统一走本地保险库加密落盘。
+import _vault as VAULT
+
 # 复用 detector 的纯离线算法、校验位、类型元数据、文档解析、识别引擎。
 import contract_sensitive_detector as D
 import contract_review_ext as review_ext
@@ -381,9 +384,43 @@ class DocxRedactor(BaseRedactor):
 # ---------------------------------------------- PDF 改写（bbox 白块 + 可选文字层）
 
 
+# 掩码文字用的中文字体：PIL 自带默认字体没有 CJK 字形，直接画会变成方块
+# （真实问题 2026-12-03：复核时看不出占位符是什么）。按平台顺序取系统字体。
+_MASK_FONT_PATHS = (
+    '/System/Library/Fonts/PingFang.ttc',
+    '/System/Library/Fonts/STHeiti Light.ttc',
+    '/System/Library/Fonts/Hiragino Sans GB.ttc',
+    'C:/Windows/Fonts/msyh.ttc',
+    'C:/Windows/Fonts/simhei.ttf',
+    '/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc',
+)
+_MASK_FONT_CACHE: Dict[int, Any] = {}
+
+
+def _mask_font(size: int):
+    """取一个能画中文的字体；找不到就退回 PIL 默认字体（至少数字能看）。"""
+    size = max(8, int(size))
+    if size in _MASK_FONT_CACHE:
+        return _MASK_FONT_CACHE[size]
+    from PIL import ImageFont
+    font = None
+    for p in _MASK_FONT_PATHS:
+        try:
+            font = ImageFont.truetype(p, size)
+            break
+        except Exception:
+            continue
+    if font is None:
+        try:
+            font = ImageFont.load_default(size=size)
+        except Exception:
+            font = ImageFont.load_default()
+    _MASK_FONT_CACHE[size] = font
+    return font
+
+
 class PdfRedactor(BaseRedactor):
-    """pdf 改写：对含命中的页面**栅格化**为图片，在图片上画白块，
-    再用 reportlab 把图片贴回 PDF。
+    """pdf 改写：对含命中的页面**栅格化**为图片，在图片上画白块，再合成新 PDF。
 
     为什么栅格化？
     --------------
@@ -398,10 +435,8 @@ class PdfRedactor(BaseRedactor):
         try:
             import pypdfium2 as pdfium  # type: ignore
             from PIL import Image, ImageDraw  # type: ignore
-            from reportlab.pdfgen import canvas  # type: ignore
-            from pypdf import PdfReader, PdfWriter  # type: ignore
         except ImportError as exc:
-            raise RuntimeError("PDF 栅格化需要 pypdfium2 + Pillow + reportlab") from exc
+            raise RuntimeError("PDF 栅格化需要 pypdfium2 + Pillow") from exc
 
         # 1. 把所有 op 按 page 分类
         ops_by_page: Dict[int, List[RedactOp]] = {}
@@ -420,18 +455,15 @@ class PdfRedactor(BaseRedactor):
             return {"applied": 0, "skipped": skipped,
                     "skipped_ops": skipped_ops}
 
-        # 3. 用 pypdfium2 把每一页渲染成 PIL Image（命中页用 200 dpi 保证清晰）
+        # 3. 命中页渲染成 PIL Image 并画白块（200 dpi 保证清晰）
         pdf = pdfium.PdfDocument(self.source)
-        new_pages_bytes: List[bytes] = []
+        hit_pages: Dict[int, "Image.Image"] = {}
         for i, page in enumerate(pdf, 1):
+            ops = ops_by_page.get(i)
+            if not ops:
+                continue
             page_w = float(page.get_width())
             page_h = float(page.get_height())
-            ops = ops_by_page.get(i, [])
-            if not ops:
-                # 未命中页：从原 PDF 直接抓内容（保留原文本层，搜索性最好）
-                new_pages_bytes.append(self._copy_page_bytes(self.source, i - 1))
-                continue
-            # 命中页 → 栅格化 → 画白块
             pil_img = page.render(scale=200 / 72).to_pil()  # 200 dpi
             draw = ImageDraw.Draw(pil_img)
             scale_x = pil_img.width / page_w
@@ -447,57 +479,52 @@ class PdfRedactor(BaseRedactor):
                                outline=(220, 220, 220))
                 # 写掩码文字（便于复核）
                 try:
-                    from PIL import ImageFont
                     f_h = max(8, int((py1 - py0) * 0.55))
-                    font = ImageFont.load_default(size=f_h) if hasattr(ImageFont, "load_default") else None
                     txt = op.replacement[:24]
-                    if font:
-                        draw.text((px0 + 2, py0 + (py1 - py0 - f_h) / 2),
-                                  txt, fill=(120, 120, 120), font=font)
-                    else:
-                        draw.text((px0 + 2, py0 + 2), txt, fill=(120, 120, 120))
+                    font = _mask_font(f_h)
+                    # 超出白块宽度就缩字号，免得盖到旁边没遮挡的文字上
+                    try:
+                        tw = draw.textlength(txt, font=font)
+                        if tw > (px1 - px0) - 4:
+                            f_h = max(8, int(f_h * ((px1 - px0) - 4) / tw))
+                            font = _mask_font(f_h)
+                    except Exception:
+                        pass
+                    draw.text((px0 + 2, py0 + max(1, (py1 - py0 - f_h) / 2)),
+                              txt, fill=(110, 110, 110), font=font)
                 except Exception:
                     pass
-            # 把 PIL Image 编码为 PNG bytes
-            buf = io.BytesIO()
-            pil_img.save(buf, format="PNG")
-            new_pages_bytes.append(buf.getvalue())
+            hit_pages[i] = pil_img
 
-        # 4. 用 reportlab 把每页（位图或原页）合成到新 PDF
-        tmp_path = dst + ".tmp.pdf"
-        c = canvas.Canvas(tmp_path)
+        # 4. 用 Pillow 直接合成新 PDF。
+        #    🔴 不用 reportlab：reportlab 5.x 要求 Python 3.10+，而 App 内置运行时是 3.9，
+        #    import 即失败（真实故障 2026-12-03：PDF 脱敏报「缺依赖」）。
+        #    Pillow 按每页自己的像素尺寸 ÷ resolution 换算 MediaBox，混合页面尺寸也不会变形。
+        pages_im: List["Image.Image"] = []
         for i, page in enumerate(pdf, 1):
-            page_w = float(page.get_width())
-            page_h = float(page.get_height())
-            c.setPageSize((page_w, page_h))
-            if i in ops_by_page:
-                # 命中页：贴位图（占满整页）
-                from reportlab.lib.utils import ImageReader  # type: ignore
-                img_reader = ImageReader(io.BytesIO(new_pages_bytes[i - 1]))
-                c.drawImage(img_reader, 0, 0, width=page_w, height=page_h)
+            if i in hit_pages:
+                pages_im.append(hit_pages[i])
             else:
-                # 未命中页：把原页内容贴过来（用 pypdf 提取原页 → 转 image 贴）
-                # 简化处理：原页也栅格化（牺牲原页的搜索性换取代码简单）
-                pil_img = page.render(scale=200 / 72).to_pil()
-                buf = io.BytesIO(); pil_img.save(buf, format="PNG")
-                from reportlab.lib.utils import ImageReader
-                img_reader = ImageReader(io.BytesIO(buf.getvalue()))
-                c.drawImage(img_reader, 0, 0, width=page_w, height=page_h)
-            c.showPage()
-        c.save()
-        # 5. 改名
-        shutil.move(tmp_path, dst)
+                # 未命中页也栅格化：输出 PDF 不带任何原文本层（与命中页安全级别一致）
+                pages_im.append(page.render(scale=200 / 72).to_pil().convert("RGB"))
+        if not pages_im:
+            raise RuntimeError("PDF 没有可输出的页面")
+        tmp_path = dst + ".tmp.pdf"
+        try:
+            # Pillow 的 PDF 插件对 RGB 走 JPEG；quality=90 保证文字清晰度。
+            # RGBA 会走 JPEG2000（色偏 + 慢），统一转 RGB。
+            pages_im[0].convert("RGB").save(
+                tmp_path, format="PDF", resolution=200.0, quality=90,
+                save_all=True, append_images=[im.convert("RGB") for im in pages_im[1:]])
+            shutil.move(tmp_path, dst)
+        finally:
+            if os.path.exists(tmp_path):
+                try:
+                    os.unlink(tmp_path)
+                except OSError:
+                    pass
         return {"applied": applied, "skipped": skipped,
                 "skipped_ops": skipped_ops}
-
-    def _copy_page_bytes(self, src_path: str, page_index: int) -> bytes:
-        """从原 PDF 抽取第 page_index 页的原始内容流（bytes）。"""
-        from pypdf import PdfReader  # type: ignore
-        reader = PdfReader(src_path)
-        page = reader.pages[page_index]
-        # 通过 reportlab 直接复制页面内容需要更复杂的处理；
-        # 简化：返回 None，调用方走栅格化分支
-        return b""
 
 
 # ---------------------------------------------- TXT 改写（直接字符串替换）
@@ -1618,18 +1645,10 @@ def redact_file(source: str,
             **({"docx_attribute_targets": docx_attribute_target_records}
                if docx_attribute_target_records else {}),
         }
-        mapping_dir = os.path.dirname(os.path.abspath(mapping_path))
-        mapping_fd, mapping_stage = tempfile.mkstemp(prefix=".mapping-", suffix=".tmp",
-                                                      dir=mapping_dir)
         try:
-            with os.fdopen(mapping_fd, "w", encoding="utf-8", newline="\n") as f:
-                json.dump(mapping_payload, f, ensure_ascii=False, indent=2)
-                f.flush()
-                os.fsync(f.fileno())
-            os.replace(mapping_stage, mapping_path)
+            # 🔴 真值表加密落盘：磁盘上不再有可读的 占位符↔原文 对照。
+            VAULT.dump(mapping_payload, mapping_path)
         except Exception:
-            if os.path.exists(mapping_stage):
-                os.unlink(mapping_stage)
             if os.path.exists(out_path):
                 os.unlink(out_path)
             raise
@@ -1638,28 +1657,28 @@ def redact_file(source: str,
     log_path = None
     if write_log:
         log_path = out_path + ".redaction.log"
-        with open(log_path, "w", encoding="utf-8") as f:
-            f.write(json.dumps({
-                "source": os.path.abspath(source),
-                "output": os.path.abspath(out_path),
-                "enabled_types": sorted(enabled_types),
-                "min_confidence": min_confidence,
-                "min_severity": min_severity,
-                "restore_mode": bool(restore_mode),
-                "comment_mode": comment_mode if ext == ".docx" else None,
-                "applied": result["applied"],
-                "skipped": result["skipped"],
-                "mapping": os.path.abspath(mapping_path) if mapping_path else None,
-                "items": [
-                    {"type": op.type_id, "label": op.label, "value": op.value,
-                     "replacement": op.replacement, "location": op.location,
-                     "page": op.page, "bbox": op.bbox, "confidence": op.confidence}
-                    for op in ops
-                ],
-                # v1.3.0：导出前清单留痕（低置信项的原始分数只进日志、不进界面）
-                "low_confidence": low_confidence_items or [],
-                "review_confirmation": confirmation or None,
-            }, ensure_ascii=False, indent=2))
+        # 🔴 审计日志的 items[].value 就是原文，同样加密落盘（历史明文可正常读）。
+        VAULT.dump_text(json.dumps({
+            "source": os.path.abspath(source),
+            "output": os.path.abspath(out_path),
+            "enabled_types": sorted(enabled_types),
+            "min_confidence": min_confidence,
+            "min_severity": min_severity,
+            "restore_mode": bool(restore_mode),
+            "comment_mode": comment_mode if ext == ".docx" else None,
+            "applied": result["applied"],
+            "skipped": result["skipped"],
+            "mapping": os.path.abspath(mapping_path) if mapping_path else None,
+            "items": [
+                {"type": op.type_id, "label": op.label, "value": op.value,
+                 "replacement": op.replacement, "location": op.location,
+                 "page": op.page, "bbox": op.bbox, "confidence": op.confidence}
+                for op in ops
+            ],
+            # v1.3.0：导出前清单留痕（低置信项的原始分数只进日志、不进界面）
+            "low_confidence": low_confidence_items or [],
+            "review_confirmation": confirmation or None,
+        }, ensure_ascii=False, indent=2), log_path)
     return {
         "output": out_path,
         "applied": result["applied"],
@@ -2111,8 +2130,7 @@ def load_mapping(path: str) -> Dict[str, str]:
     接受 contract-mapping/v1 schema。**同一实体（含全称/简称）共用一个 placeholder**，
     此时这里只保留其中一个原文；需要精确还原请用 `load_mapping_sequences()`。
     """
-    with open(path, "r", encoding="utf-8") as f:
-        payload = json.load(f)
+    payload = VAULT.load(path)
     schema = payload.get("schema", "")
     if schema and not schema.startswith("contract-mapping/"):
         raise RuntimeError(f"mapping.json 的 schema 不识别：{schema}")
@@ -2132,8 +2150,7 @@ def load_mapping_sequences(path: str) -> Dict[str, List[str]]:
     占位符 ``[组织机构名称#1]``，但该占位符在不同位置要还原成不同的字面文本。
     还原器按文档顺序逐次取用该列表，就能精确还原。
     """
-    with open(path, "r", encoding="utf-8") as f:
-        payload = json.load(f)
+    payload = VAULT.load(path)
     schema = payload.get("schema", "")
     if schema and not schema.startswith("contract-mapping/"):
         raise RuntimeError(f"mapping.json 的 schema 不识别：{schema}")
@@ -2191,7 +2208,12 @@ def _extract_embedded_mapping(docx_path: str) -> Optional[Dict[str, Any]]:
             for name in z.namelist():
                 if name.endswith(".mapping.json") or name == "customXml/mapping.json":
                     with z.open(name) as f:
-                        return json.loads(f.read().decode("utf-8"))
+                        raw = f.read()
+                    # 兼容历史内嵌明文；新内嵌一律密文（脱敏稿不得自带真值）
+                    if raw.startswith(VAULT._MAGIC):
+                        return json.loads(VAULT._fernet().decrypt(
+                            raw[len(VAULT._MAGIC):]).decode("utf-8"))
+                    return json.loads(raw.decode("utf-8"))
     except Exception:
         return None
     return None
@@ -2215,7 +2237,9 @@ def embed_mapping_in_docx(docx_path: str, mapping: Dict[str, Any]) -> bool:
     try:
         with zipfile.ZipFile(docx_path, "r") as zin:
             names = zin.namelist()
-            payload_data = json.dumps(mapping, ensure_ascii=False, indent=2).encode("utf-8")
+            # 🔴 内嵌真值也加密：脱敏稿被发出去时不能自带占位符↔原文对照。
+            payload_data = VAULT._MAGIC + VAULT._fernet().encrypt(
+                json.dumps(mapping, ensure_ascii=False, indent=2).encode("utf-8"))
             buf = io.BytesIO()
             with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zout:
                 for n in names:
@@ -2306,8 +2330,7 @@ def restore_file(source: str,
         if embedded:
             tmp = source + ".embedded-mapping.json"
             try:
-                with open(tmp, "w", encoding="utf-8") as f:
-                    json.dump(embedded, f, ensure_ascii=False, indent=2)
+                VAULT.dump(embedded, tmp)
                 mapping_path = tmp
             except Exception:
                 mapping_path = None
@@ -2319,8 +2342,7 @@ def restore_file(source: str,
             f"找不到 mapping.json；请把 mapping 文件路径传入或放在 {source} 同目录。"
         )
 
-    with open(mapping_path, "r", encoding="utf-8") as f:
-        mapping_payload = json.load(f)
+    mapping_payload = VAULT.load(mapping_path)
     mapping_schema = mapping_payload.get("schema", "")
     mapping_items = mapping_payload.get("items", [])
     external_target_items = mapping_payload.get("external_targets", [])
@@ -2468,19 +2490,19 @@ def restore_file(source: str,
     log_path = None
     if write_log:
         log_path = out_path + ".restore.log"
-        with open(log_path, "w", encoding="utf-8") as f:
-            json.dump({
-                "source": os.path.abspath(source),
-                "output": os.path.abspath(out_path),
-                "mapping": os.path.abspath(mapping_path),
-                "mapping_source": "embedded" if mapping_path.endswith(".embedded-mapping.json") else "external",
-                "applied": result["applied"],
-                "missing_placeholders": result.get("missing", []),
-                "items": [
-                    {"placeholder": ph, "originals": orig}
-                    for ph, orig in mapping.items()
-                ],
-            }, f, ensure_ascii=False, indent=2)
+        # 🔴 还原日志的 items[].originals 也是原文，加密落盘。
+        VAULT.dump({
+            "source": os.path.abspath(source),
+            "output": os.path.abspath(out_path),
+            "mapping": os.path.abspath(mapping_path),
+            "mapping_source": "embedded" if mapping_path.endswith(".embedded-mapping.json") else "external",
+            "applied": result["applied"],
+            "missing_placeholders": result.get("missing", []),
+            "items": [
+                {"placeholder": ph, "originals": orig}
+                for ph, orig in mapping.items()
+            ],
+        }, log_path)
 
     return {
         "output": out_path,
