@@ -1,57 +1,35 @@
-# 1.6.0 发版手册（需要写权限的账号执行）
+# 1.6.0 发版手册
 
-## 为什么要有这一页
+## 现状（2026-12-03 晚）
 
-交接后本机 `git push` 被拒：
+`rainbowzhu22-eng/dsh-document-redactor` 对本机身份 `yuangaowei123-spec` 只读
+（`permissions.push = false`，public 仓库默认如此）。已改走 **fork + PR**：
 
-```
-ERROR: Permission to rainbowzhu22-eng/dsh-document-redactor.git denied to yuangaowei123-spec.
-```
+- fork：`git@github.com:yuangaowei123-spec/dsh-document-redactor.git`（push 已验证可用）
+- 分支：`feat/engine-sync-1.6.0`（11 个提交）已推送
+- PR：<https://github.com/rainbowzhu22-eng/dsh-document-redactor/pull/7>
+- 另推了 `feat/vault-encryption` 到 fork 作备份（未开 PR，等决策）
 
-本机 `gh auth status` 登录的是 `yuangaowei123-spec`（对上游仓库 `permissions.push = false`），
-只能读。代码、回归、安装包都已在本地就绪，**只差推送与发布**。
-
-## 一、推送（任选其一）
-
-**A. 给 `yuangaowei123-spec` 加写权限/协作邀请**，然后：
+## 一、日常推送
 
 ```bash
 cd ~/WorkBuddy/2026-11-27-18-22-40/dsh-document-redactor
-# 本仓库纪律：remote 用 SSH，且 HTTPS 大 POST 会挂（HTTP2 framing layer）
-git remote set-url origin git@github.com:rainbowzhu22-eng/dsh-document-redactor.git
-git push origin fix/baseline-1.5.1
-git push origin feat/engine-sync-1.6.0
+git push fork <branch>        # fork 已加为 remote，SSH
 ```
 
-**B. 用 `rainbowzhu22-eng` 账号执行**同样的两条推送。
+新增提交会自动更新 PR，不需要重开。
 
-**C. 从本机导出补丁，在能写的环境应用**：
+## 二、合并与发版（**需要上游写权限**）
 
-```bash
-git format-patch ce9b040..feat/engine-sync-1.6.0 -o /tmp/redactor-1.6.0-patches
-```
-
-## 二、合并与打标签
+合并、打 tag、发 Release 都在上游仓库完成，本机身份无权限，需要
+`rainbowzhu22-eng` 执行（或先加 Collaborator）：
 
 ```bash
 git checkout main && git merge --no-ff feat/engine-sync-1.6.0
 git push origin main
 git tag -a v1.6.0 -m "文书脱敏工作台 1.6.0：引擎同步 desens-studio 1.7.1"
 git push origin v1.6.0
-```
 
-## 三、发布
-
-安装包已构建并校验（`dist/dsh-document-redactor-1.6.0.tgz`，
-49 文件 / 494,620 字节 / sha256 `f328acb9…`）。重新构建：
-
-```bash
-bash 001-contract-desensitizer/04-dsh-plugin/scripts/prepare_release.sh
-```
-
-发布（**预发布**，因为 Windows 实机闭环未完成）：
-
-```bash
 gh release create v1.6.0 \
   001-contract-desensitizer/04-dsh-plugin/dist/dsh-document-redactor-1.6.0.tgz \
   --repo rainbowzhu22-eng/dsh-document-redactor \
@@ -60,20 +38,23 @@ gh release create v1.6.0 \
   --prerelease
 ```
 
-发布后回读：
+安装包：49 文件 / 494,620 字节 / sha256 `f328acb9d6afb5c1edf99bd1f272eefe7593be973b2a1537cff27f09b79c623f`。
+重新构建：`bash scripts/prepare_release.sh`。
 
-```bash
-gh release view v1.6.0 --repo rainbowzhu22-eng/dsh-document-redactor --json isPrerelease,assets
-```
+## 三、Windows 验收
 
-## 四、Windows 闭环（发布后）
+打包好的验收包：`dist/windows-test-bundle.zip`（安装包 + `windows_verify.ps1` +
+`README-windows.md`），拷到 Windows 机器解压即用，步骤见包内说明。
 
-1. 在 Windows 机器上装 TGZ，让 DSH 完成首次准备；
-2. 运行 `scripts\windows_verify.ps1`（自动化部分：依赖导入、OCR 后端、回归）；
-3. 按脚本末尾清单人工过一遍五格式 + 扫描页 + 删除项目；
-4. 结果回写本文件或 RELEASE-NOTES。
+## 四、CI 现状（如实说明）
 
-## 四·补充：以后每次同步引擎
+- PR 上的 **Open Source Gate** 处于 `action_required`：来自 fork 的 PR 首次运行
+  工作流需要上游维护者点一次批准。
+- 新增的 **windows-engine.yml** 目前无法在 fork 手动触发——`workflow_dispatch`
+  要求该工作流出现在仓库**默认分支**上；它随 PR 合并后才会进入默认分支。
+  因此 Windows 的自动化证据要么等合并，要么靠 `windows_verify.ps1` 在真机跑。
+
+## 五、以后同步引擎
 
 ```bash
 bash scripts/sync_engine.sh --check   # 只比对（可进 CI）
@@ -82,11 +63,10 @@ DSH_TEST_PYTHON=<venv-python> bash test/run_all.sh
 ```
 
 分叉只允许出现在 `core/scripts/_vault.py`；若 DS 侧新增了 `_vault` 的用法，
-脚本末尾会提示重新评估插件版明文实现。
+脚本末尾会提示重新评估插件版实现。
 
-## 五、已知未做
+## 六、已知未做
 
-- 加密（`_vault.py` 仍是明文）：需先补 `cryptography` 到 `requirements.txt`，
-  再改下载/历史/内嵌三处读路径，单独发版。
-- `01-source/` 与 `03-skillhub/` 两个历史副本**未同步**本次检测规则改动；
-  SkillHub 那个产品要跟，需另起一轮（它们的发布节奏与插件不同）。
+- 映射加密：见 `docs/DECISION-vault-encryption.md`（实现在 `feat/vault-encryption`）。
+- `01-source/` 与 `03-skillhub/` 两个历史副本的检测规则仍是旧版；
+  SkillHub 产品要跟需另起一轮，发布节奏与插件不同。
