@@ -43,7 +43,7 @@ git push origin v1.6.0
 ## 三、发布
 
 安装包已构建并校验（`dist/dsh-document-redactor-1.6.0.tgz`，
-49 文件 / 494,464 字节 / sha256 `a9d16b93…`）。重新构建：
+49 文件 / 494,620 字节 / sha256 `f328acb9…`）。重新构建：
 
 ```bash
 bash 001-contract-desensitizer/04-dsh-plugin/scripts/prepare_release.sh
