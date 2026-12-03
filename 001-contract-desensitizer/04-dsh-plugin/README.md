@@ -1,6 +1,6 @@
 # 文书脱敏工作台 · DSH 插件
 
-**1.5.0-dev.4 源码候选。** Word、PDF、TXT、Markdown、Excel 的导出失败会显示失败步骤和处理方式，能定位时显示出错的 Word 部件与序号、PDF 页码或 Excel 单元格。还原、保存及下载也提供相应的恢复提示。
+**1.6.0 源码候选。** 检测/改写引擎与 Desens Studio 1.7.1 的 `engine/vendor/` 逐字节一致；PDF 改用 Pillow 合成，包内 Python 3.9 不再依赖装不上的 reportlab。本版**未启用映射加密**（见下文「数据与联网说明」）。 Word、PDF、TXT、Markdown、Excel 的导出失败会显示失败步骤和处理方式，能定位时显示出错的 Word 部件与序号、PDF 页码或 Excel 单元格。还原、保存及下载也提供相应的恢复提示。
 
 PDF 原页与导出预览共用缩放。输入 50%–200% 的整数百分比，点击“应用”或按回车。支持加减、恢复 100% 和适应宽度。
 
@@ -80,5 +80,7 @@ dsh plugin --profile desktop add "./dsh-document-redactor-1.4.2.tgz"
 规则助手只提交当前规则和主动填写的需求，不自动附带文书、候选原文或映射；云端模型需要联网。请用虚构示例；助手无文件、终端或其他工具权限。首页与帮助页读取官网群码时不附带文书、规则、映射或对话。
 
 识别可能漏项，外发前须核对最终文件。删除本机项目不覆盖原位置文件、下载文件及宿主／模型记录，不等于安全擦除。
+
+**数据落盘的已知差异**：本版 mapping 与审计日志仍是明文 JSON（DS 桌面版自 v1.6.5 起为密文）。未启用加密的原因、依赖代价与切换步骤见 `core/scripts/_vault.py` 顶部说明；在切换前，含真值的 mapping 不要随脱敏稿一起外发。
 
 R99 原始来源见 `core/BASELINE.json`，衍生改动见 `core/RETURN-MERGE.json`；许可见 LICENSE、NOTICE 与 `licenses/Apache-2.0.txt`。

@@ -21,7 +21,7 @@ def _progress(stage):
 def _environment_valid(python, core, windows):
     if not python.is_file():
         return False
-    check = "import docx,pdfplumber,pypdf,reportlab,pypdfium2,PIL,regex,numpy; from lxml import etree"
+    check = "import docx,pdfplumber,pypdf,pypdfium2,PIL,regex,numpy; from lxml import etree"
     if windows:
         check += ("; import importlib,onnxruntime; "
                   "[importlib.import_module('winrt.windows.' + m) for m in "
@@ -57,8 +57,7 @@ def prepare_environment(root, package, source="default"):
     _progress("installing")
     command = [str(python), "-m", "pip", "install", "--disable-pip-version-check",
                "--no-input", "--timeout", "60", "--retries", "3", "-r",
-               str(core / "scripts/requirements.txt"), "-c", str(package / "constraints.txt"),
-               "reportlab<5; python_version < '3.10'"]
+               str(core / "scripts/requirements.txt"), "-c", str(package / "constraints.txt")]
     if DOWNLOAD_SOURCES[source]:
         command.extend(["--index-url", DOWNLOAD_SOURCES[source]])
     subprocess.run(command, check=True, stdout=sys.stderr, stderr=sys.stderr)
@@ -68,7 +67,21 @@ def prepare_environment(root, package, source="default"):
     _progress("ready")
 
 
+def _force_utf8_stdio():
+    """子进程 stdout/stderr 固定 UTF-8。
+
+    Windows 上 Python 把管道 stdout 绑到代码页（cp936/GBK），非 ASCII 会抛
+    UnicodeEncodeError；这里只保证协议行永远是合法 UTF-8，不改变既有输出。
+    """
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass
+
+
 def main():
+    _force_utf8_stdio()
     parser = argparse.ArgumentParser()
     parser.add_argument("action", choices=["prepare", "serve"])
     parser.add_argument("--data-root", required=True)

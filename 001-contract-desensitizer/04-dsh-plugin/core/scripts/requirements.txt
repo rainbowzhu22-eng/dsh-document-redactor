@@ -9,7 +9,8 @@ pypdf>=4.0.0            # pdfplumber 缺失时的降级方案（无坐标）
 regex>=2024.11.6        # 用户自定义正则的有界执行（单次匹配超时），仅本地执行
 
 # 改写阶段（contract_redactor.py）
-reportlab>=4.0.0        # 输出 PDF：合成新页 + 写掩码文字
+# PDF 合成用 Pillow 直接写 PDF（v1.6.0 起），不再需要 reportlab：
+# reportlab >=5 要求 Python 3.10+，包内运行时是 3.9，曾导致 PDF 脱敏整体失败。
 pypdfium2>=4.0.0        # PDF 栅格化（用于真删文本层，是 PDF 脱敏的关键步骤）
 Pillow>=10.0.0          # 在栅格化位图上画白块
 numpy>=1.26.0          # 本机印章、照片与手写字迹候选检测

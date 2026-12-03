@@ -1117,8 +1117,10 @@ def build_detectors(custom_specs: Sequence[RegexSpec] = ()) -> List[Any]:
         RegexSpec(
             "ID_CARD",
             r"(?<!\d)[1-9]\d{5}(?:19|20)\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])\d{3}[\dXx](?!\d)",
-            conf_ok=0.96, conf_weak=0.42, validator=id_card_check,
-            ok_reason="GB 11643 校验位正确", weak_reason="校验位错误，疑似误识别/编造号",
+            # 🔴 脱敏优先「宁可多遮不可漏」：测试数据/录入错误常有校验位不对的身份证，
+            # 若 weak 低于默认 min_confidence=0.5 就整条漏掉，表格里没有紧邻标签时尤其明显。
+            conf_ok=0.96, conf_weak=0.55, validator=id_card_check,
+            ok_reason="GB 11643 校验位正确", weak_reason="校验位错误，但符合身份证结构（测试数据/录入有误）",
             keywords=("身份证", "证件号", "身份证明", "证件号码", "公民身份"),
         ),
         RegexSpec(
@@ -1146,16 +1148,27 @@ def build_detectors(custom_specs: Sequence[RegexSpec] = ()) -> List[Any]:
         RegexSpec(
             "BANK_CARD",
             r"(?<![\d-])(?:\d{4}[ -]?){3}\d{4}(?:[ -]?\d{3})?(?!\d)",
-            conf_ok=0.93, conf_weak=0.22, validator=luhn_check,
-            ok_reason="Luhn 校验通过", weak_reason="Luhn 校验未通过",
+            # 🔴 同上：16/19 位银行卡结构命中但 Luhn 不通过（测试数据常见）也要召回，
+            # 否则「银行卡号」列头离值太远、关键词增益够不到时会整列漏脱敏。
+            conf_ok=0.93, conf_weak=0.55, validator=luhn_check,
+            ok_reason="Luhn 校验通过", weak_reason="Luhn 未通过，但符合银行卡号结构（测试数据/录入有误）",
             keywords=("银行卡", "卡号", "借记卡", "信用卡", "开户行", "收款账户"),
         ),
         RegexSpec(
             "BANK_CARD",
             r"(?<![\d-])\d{16,19}(?!\d)",
-            conf_ok=0.9, conf_weak=0.2, validator=luhn_check,
-            ok_reason="Luhn 校验通过", weak_reason="Luhn 校验未通过（可能是账号或普通数字）",
+            conf_ok=0.9, conf_weak=0.55, validator=luhn_check,
+            ok_reason="Luhn 校验通过", weak_reason="Luhn 未通过，但符合银行卡号结构（测试数据/录入有误）",
             keywords=("银行卡", "卡号", "卡号:", "储蓄卡"),
+        ),
+        # 15 位 American Express（34/37 开头）——上面两条都要求 16 位以上，Amex 整条漏检。
+        RegexSpec(
+            "BANK_CARD",
+            r"(?<![\d-])3[47]\d{13}(?!\d)",
+            conf_ok=0.9, conf_weak=0.55, validator=luhn_check,
+            ok_reason="Luhn 校验通过（Amex 15 位）",
+            weak_reason="Luhn 未通过，但符合 Amex 卡号结构",
+            keywords=("银行卡", "卡号", "信用卡", "卡号:", "储蓄卡", "Amex", "American Express"),
         ),
         RegexSpec(
             "BANK_ACCOUNT",
@@ -1910,7 +1923,11 @@ class DetectorEngine:
         for m in matches:
             raw_value = nt.raw_slice(m.start, m.end)
             # 400 / 800 服务热线单独放行（如 800 800 8888 只含 0 和 8，会被误判成占位数据）
-            if is_placeholder(raw_value) and not (
+            # Luhn 通过的银行卡（如 4111111111111111 只含 1/4 两种数字）也放行，
+            # 否则被 is_placeholder 的「数字种类 ≤ 2」规则误杀。
+            bank_card_luhn_ok = (
+                m.type_id == "BANK_CARD" and luhn_check(re.sub(r"\D", "", raw_value)))
+            if is_placeholder(raw_value) and not bank_card_luhn_ok and not (
                     m.type_id == "PHONE_LANDLINE" and HOTLINE_RE.match(raw_value.strip())):
                 continue
             if _norm_key(raw_value) in {_norm_key(a) for a in st.allowlist}:

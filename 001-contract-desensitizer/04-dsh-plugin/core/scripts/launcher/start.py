@@ -31,7 +31,7 @@ PORT = int(os.environ.get("REDACTOR_PORT", "18800"))
 APP_URL = f"http://127.0.0.1:{PORT}/"
 APP_VERSION = "1.3.0-dev"
 APP_REVISION = "r99"
-REQUIRED = ("docx", "pdfplumber", "pypdf", "reportlab", "pypdfium2", "PIL", "regex")
+REQUIRED = ("docx", "pdfplumber", "pypdf", "pypdfium2", "PIL", "regex")
 WINDOWS_REQUIRED = (
     "rapidocr", "onnxruntime", "winrt.windows.foundation",
     "winrt.windows.foundation.collections", "winrt.windows.graphics.imaging",
