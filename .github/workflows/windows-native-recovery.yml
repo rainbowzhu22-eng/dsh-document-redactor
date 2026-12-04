@@ -1,7 +1,5 @@
 name: Windows native startup and PDF recovery
-on:
-  push:
-    branches: [codex/fix-native-startup-recovery]
+on: workflow_dispatch
 permissions:
   contents: read
 jobs:
