@@ -1,8 +1,6 @@
 # Prepared for the development branch only. No deployment or release steps.
 name: Windows backend log backpressure
-on:
-  push:
-    branches: [codex/fix-windows-backend-log]
+on: workflow_dispatch
 permissions:
   contents: read
 jobs:
