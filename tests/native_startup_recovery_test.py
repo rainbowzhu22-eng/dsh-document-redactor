@@ -68,9 +68,9 @@ assert p['stage']=='processing' and p['done']==0 and len(p['pages'])==18
         hook = '''import sys, threading, json, os, traceback
 class NativeAudit:
  def find_spec(self,name,path=None,target=None):
-  if name=='numpy':
+  if name=='numpy' and os.path.basename(sys.argv[0])=='runtime.py':
    with open(AUDIT,'a') as stream:
-    stream.write(json.dumps({'module':name,'thread':threading.current_thread().name,'main':threading.current_thread() is threading.main_thread(),'diagnostics_exists':os.path.exists(DIAGNOSTICS),'threads':[t.name for t in threading.enumerate()],'callers':[(os.path.basename(f.filename),f.name) for f in traceback.extract_stack(limit=12)]})+'\\n')
+    stream.write(json.dumps({'pid':os.getpid(),'module':name,'thread':threading.current_thread().name,'main':threading.current_thread() is threading.main_thread(),'diagnostics_exists':os.path.exists(DIAGNOSTICS),'threads':[t.name for t in threading.enumerate()],'callers':[(os.path.basename(f.filename),f.name) for f in traceback.extract_stack(limit=12)]})+'\\n')
   return None
 sys.meta_path.insert(0,NativeAudit())
 '''
@@ -111,6 +111,7 @@ sys.meta_path.insert(0,NativeAudit())
             time.sleep(.05)
         self.assertTrue(audit.exists())
         event = json.loads(audit.read_text().splitlines()[0])
+        self.assertEqual(event['pid'], self.process.pid)
         # Which thread wins the first import is a race: Windows prewarm can win
         # instead of PDF recovery. The unsafe invariant is loading AFTER the
         # diagnostic/service threads are already allowed to start.
@@ -125,6 +126,7 @@ sys.meta_path.insert(0,NativeAudit())
         self.seed_pdf()
         audit = self.launch(CANDIDATE)
         event = json.loads(audit.read_text().splitlines()[0])
+        self.assertEqual(event['pid'], self.process.pid)
         self.assertTrue(event['main'], event)
         self.assertFalse(event['diagnostics_exists'], event)
         self.assertFalse(any(name.startswith(('pdf-job-', 'service-health-watch', 'pdf-ocr-'))
