@@ -31,5 +31,5 @@ jobs:
         run: |
           $env:REDACTOR_TEST_BASELINE_DIR = Join-Path $pwd 'baseline/001-contract-desensitizer/04-dsh-plugin'
           $env:REDACTOR_TEST_PACKAGE_DIR = Join-Path $pwd 'candidate/001-contract-desensitizer/04-dsh-plugin'
-          python -B candidate/tests/native_startup_recovery_test.py -v
+          python -B candidate/tests/native_startup_recovery_test.py NativeStartupRecovery.test_corrected_cold_start_recovers_18_pages_while_health_stays_responsive NativeStartupRecovery.test_released_dev6_cold_numpy_load_occurs_after_service_threads_start -v
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

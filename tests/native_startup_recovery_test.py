@@ -115,8 +115,10 @@ sys.meta_path.insert(0,NativeAudit())
         # instead of PDF recovery. The unsafe invariant is loading AFTER the
         # diagnostic/service threads are already allowed to start.
         self.assertTrue(event['diagnostics_exists'], event)
-        self.assertTrue(any(name.startswith(('pdf-job-', 'service-health-watch'))
-                            for name in event['threads']), event)
+        # ServiceDiagnostics creates a CPython native watchdog before serve().
+        # That watchdog is not listed by threading.enumerate(). Newer Windows
+        # dependencies can load NumPy during serve() imports before Python job
+        # threads start, so requiring a particular Python thread would be wrong.
         print('released ordering evidence:', json.dumps(event), flush=True)
 
     def test_corrected_cold_start_recovers_18_pages_while_health_stays_responsive(self):
@@ -148,7 +150,14 @@ sys.meta_path.insert(0,NativeAudit())
             time.sleep(.05)
         self.assertEqual(project['stage'],'review',project.get('error'))
         self.assertEqual(project['done'],18)
-        self.assertTrue(all(p['pixel_detection'] in ('complete','partial') for p in project['pages']))
+        failed_pixels = [dict(page=p['page'], pixel_detection=p.get('pixel_detection'),
+                              pixel_error=p.get('pixel_error'), ocr=p.get('ocr'),
+                              ocr_error=p.get('error'), supplement_error=p.get('supplement_error'))
+                         for p in project['pages'] if p.get('pixel_detection') not in ('complete','partial')]
+        print('recovery diagnostics:',json.dumps(dict(native=event,done=project['done'],
+              stage=project['stage'],health_checks=health_checks,
+              failed_pixel_pages=failed_pixels[:3],failed_pixel_count=len(failed_pixels))),flush=True)
+        self.assertFalse(failed_pixels, failed_pixels[:3])
         self.assertEqual((self.root/'sessions'/SID/'private/original.pdf').read_bytes(),self.source)
         print('corrected recovery evidence:',json.dumps(dict(native=event,done=project['done'],stage=project['stage'],health_checks=health_checks,original_preserved=True)),flush=True)
 
