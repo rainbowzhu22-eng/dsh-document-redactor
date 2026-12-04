@@ -1,0 +1,38 @@
+name: WorkBuddy friend installer Windows check
+on:
+  push:
+    branches: [workbuddy-friends-ci-0.4.2-beta.1]
+permissions:
+  contents: read
+jobs:
+  installer:
+    runs-on: windows-2022
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Fetch the exact private candidate
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download workbuddy-friends-v0.4.2-beta.1 --repo $env:GITHUB_REPOSITORY --pattern 'WorkBuddy-*.tar.gz' --dir artifact
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $file = Get-ChildItem artifact/*.tar.gz | Select-Object -First 1
+          if ((Get-FileHash $file -Algorithm SHA256).Hash.ToLower() -ne '34a4b4e52a0687e1cc76207740a86730b0dd0d9e5f7bb8f31183bba2a18f59f3') { throw 'Candidate checksum mismatch' }
+      - name: Eight isolated installer and stdio checks
+        shell: pwsh
+        run: |
+          $file = Get-ChildItem artifact/*.tar.gz | Select-Object -First 1
+          python -u tests/workbuddy-friends-install.py $file.FullName --report windows-friend-checks.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-friend-install-checks
+          path: windows-friend-checks.json
