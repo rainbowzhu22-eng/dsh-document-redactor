@@ -2,6 +2,7 @@
 # -*- coding: utf-8 -*-
 """附加脱敏检测：证件照片、红手印、签名行、跨页折断案号片段（插件内纯检测模块）"""
 import re
+import math
 from pathlib import Path
 import numpy as np
 from PIL import Image
@@ -55,13 +56,25 @@ def blocks_from_mask(mask, W, H, step, cell_thr):
     return out
 
 
+def _valid_box(box):
+    return (isinstance(box, (list, tuple)) and len(box) == 4
+            and all(isinstance(v, (int, float)) and not isinstance(v, bool)
+                    and math.isfinite(v) for v in box)
+            and box[2] > box[0] and box[3] > box[1])
+
+
+def _union_boxes(boxes, W, H):
+    if not boxes:
+        return None
+    return [round(min(b[0] for b in boxes) * W), round(min(b[1] for b in boxes) * H),
+            round(max(b[2] for b in boxes) * W), round(max(b[3] for b in boxes) * H)]
+
+
 def line_bbox(line, W, H):
     boxes = line.get("boxes") or []
     if not boxes:
         return None
-    xs0 = min(b[0] for b in boxes); ys0 = min(b[1] for b in boxes)
-    xs1 = max(b[2] for b in boxes); ys1 = max(b[3] for b in boxes)
-    return [round(xs0 * W), round(ys0 * H), round(xs1 * W), round(ys1 * H)]
+    return _union_boxes([b for b in boxes if _valid_box(b)], W, H)
 
 
 def char_span_bbox(line, s_idx, e_idx, W, H):
@@ -73,15 +86,18 @@ def char_span_bbox(line, s_idx, e_idx, W, H):
         sel = boxes[s_idx:e_idx]
         if not sel:
             return None
-        return [round(min(b[0] for b in sel) * W), round(min(b[1] for b in sel) * H),
-                round(max(b[2] for b in sel) * W), round(max(b[3] for b in sel) * H)]
+        # Windows OCR intentionally leaves whitespace geometry as None. Slice
+        # BEFORE removing those entries so character offsets never shift.
+        if any(not _valid_box(box) and not char.isspace()
+               for char, box in zip(text[s_idx:e_idx], sel)):
+            return None
+        return _union_boxes([b for b in sel if _valid_box(b)], W, H)
     n = len(boxes)
     b0 = int(s_idx * n / max(1, len(text))); b1 = max(b0 + 1, int(e_idx * n / max(1, len(text))))
     sel = boxes[b0:b1]
-    if not sel:
+    if not sel or any(not _valid_box(b) for b in sel):
         return None
-    return [round(min(b[0] for b in sel) * W), round(min(b[1] for b in sel) * H),
-            round(max(b[2] for b in sel) * W), round(max(b[3] for b in sel) * H)]
+    return _union_boxes(sel, W, H)
 
 
 

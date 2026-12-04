@@ -3220,8 +3220,31 @@ def _build_review_payload(report: Dict[str, Any], doc_blocks: List[Any],
     }
 
 
+_NATIVE_DEPENDENCIES_READY = False
+
+
+def _prepare_native_dependencies() -> None:
+    """Finish native module loading before recovery/HTTP/monitor threads exist.
+
+    In particular, image detection must not first load NumPy's Windows DLLs
+    inside a recovered PDF thread while HTTP is starting other threads.
+    This is initialization order, not a lock held during document processing.
+    """
+    global _NATIVE_DEPENDENCIES_READY
+    if _NATIVE_DEPENDENCIES_READY:
+        return
+    if threading.current_thread() is not threading.main_thread():
+        raise RuntimeError("请在服务主线程初始化本机处理组件后再启动服务")
+    import importlib
+    for name in ("numpy", "PIL.Image", "pypdfium2",
+                 "contract_pixel_seals", "contract_pixel_extra"):
+        importlib.import_module(name)
+    _NATIVE_DEPENDENCIES_READY = True
+
+
 def start_app_server(host: str, port: int, work_dir: str) -> ThreadingHTTPServer:
     """启动 Contract Redactor Web 应用。"""
+    _prepare_native_dependencies()
     os.makedirs(work_dir, exist_ok=True)
     # 按保留期清理明文面（默认关闭，仅当设置 CONTRACT_DESENSITIZER_RETENTION_DAYS 时生效）
     try:

@@ -4,8 +4,8 @@
   "baseline_manifest_sha256": "3c2708d865bb2aaed69a799811f9c0bdd43d1eec7c4c655f4ae27af79b361e83",
   "return_zip_sha256": "aa40bebaa418db68be5cf459bdf5792ef97830de6bd1c847475516f7cb40d191",
   "return_tgz_sha256": "622863226ba204c08e28c20a31213ae36ee5499d408342009972df711138de65",
-  "local_candidate_version": "1.5.0-dev.6",
-  "source_status": "backend-log-backpressure-correction-local-candidate",
+  "local_candidate_version": "1.5.0-dev.7",
+  "source_status": "main-thread-native-initialization-before-pdf-recovery-candidate",
   "preserved": [
     "original R99 provenance, rule template, license and engine selftest entrypoints",
     "confirmed DSH interface and amount/date policy selection"
@@ -37,14 +37,16 @@
     "REDACT-ITER-021@3: workbook diagnostics report location, reason, and recovery; review can switch a conflicting numeric input to demo amounts.",
     "REDACT-ITER-026@1: report export step, reason, available Word/PDF/Excel location and recovery from review, generation, restore and download entry points.",
     "REDACT-ITER-027@1: bounded health/upload response waits, health checks during upload, no automatic upload retries; adapter captures a native watchdog traceback when HTTP service stalls. Windows incident root cause remains unconfirmed.",
-    "REDACT-ITER-027@1: backend stderr inherits service.log directly instead of a host-drained pipe; fixes reproducible HTTP head-of-line blocking when host event loop is unavailable and stderr pipe fills. Original Windows incident trigger not independently confirmed."
+    "REDACT-ITER-027@1: backend stderr inherits service.log directly instead of a host-drained pipe; fixes reproducible HTTP head-of-line blocking when host event loop is unavailable and stderr pipe fills. Original Windows incident trigger not independently confirmed.",
+    "REDACT-ITER-027@1: initialize NumPy/Pillow/PDFium/image detector modules on the service main thread before watchdog, HTTP, recovery or OCR prewarm threads; do not bind/recover on initialization failure. Synthetic 18-page recovery passed local tests; Windows validation pending.",
+    "REDACT-ITER-027@1: Windows OCR whitespace coordinates are None; image/character-span geometry validates boxes and slices aligned text before removing whitespace boxes, preventing page-wide TypeError without inventing nonspace coordinates."
   ],
   "files": {
     "SKILL.md": "5426d6701fbf27f7ae4a65533e287a20048db1078aaf2e7c02b13c0022009f0f",
     "references/使用说明.md": "267b89d7dc6e216c03865d2bfa1848a1dc87dc6c4dd86e8686c77eb6115c00e8",
     "references/第三方组件与许可声明.md": "cc98946e14db9836226e774efce09ddda80c7abb25cdaa9de8a13dc99776f1c8",
     "references/脱敏规则清单.md": "90bc3e4d7aa081801fc64e74bad2ca8c08ee48355c97ee37f70282c5a83aad0a",
-    "scripts/contract_app_server.py": "0a7a9ae45ff524e51663b3ed7e10c31d1f5ced97b18a46289ffc9a636211cd36",
+    "scripts/contract_app_server.py": "b66c963e6ea0ce3b49905708b3523994732d52389481829ebf2b41336e27520a",
     "scripts/contract_app_ui.py": "384de04fbeb47ffe0f42d364bf385e76b228d110471dc55d7310822ddc649907",
     "scripts/contract_docx_comments.py": "2f3c17fdeaa136bf1f803de5f57334eb4bc93dcf3c3f820eb82b8f3675f45f32",
     "scripts/contract_docx_revisions.py": "49141f615439c31671f4144a64529135fd60319745c1769a805e6a032bfa2b92",
@@ -63,7 +65,7 @@
     "scripts/requirements.txt": "87e7bac7d343c549e4a9659fc1e8e35cdc898912963a5da6779cf4540ea6c604",
     "scripts/contract_pixel_regions.py": "a3ffe848c1f22d198925af623daf6a866a7ebf7f9c81675131bb91e79284ee36",
     "scripts/contract_pixel_seals.py": "09873a5a2187aa0077c4bb5e87776f5171193a44006323c4e0c4ffc21577b85a",
-    "scripts/contract_pixel_extra.py": "033d8d7c70aeb71f6a7a02ad2226f551ee29c0800d874d852d72232c72e2e2da",
+    "scripts/contract_pixel_extra.py": "95089ff0c396ee598ec276f8db871944a1a5b143221d7c5688f994e60a47d7d7",
     "scripts/contract_xlsx.py": "495c63c349530cbced3df2a56b983812afc3d8477285d7cd8db2b3adb457e60d",
     "scripts/contract_xlsx_formula.py": "e8da351a8b6e5d20154423098d9ce1656c9fb007562659be396b3f8baf665719",
     "scripts/contract_xlsx_ui.py": "49fccee4affaf3b69fdd9464fe1beb79f15a032aa082ab179f3b676e821f3ab3",
