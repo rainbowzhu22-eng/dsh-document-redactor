@@ -3,7 +3,8 @@ on:
   push:
     branches: [workbuddy-friends-ci-0.4.2-beta.1]
 permissions:
-  contents: read
+  # GitHub requires push access to view an unpublished draft release.
+  contents: write
 jobs:
   installer:
     runs-on: windows-2022

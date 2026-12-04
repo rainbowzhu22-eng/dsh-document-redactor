@@ -42,7 +42,7 @@ with tempfile.TemporaryDirectory(prefix='redactor-friend-') as temporary:
     def install(path=config, package=root):
         return subprocess.run(['node', str(package / 'install.mjs'), '--register', '--destination', str(target),
                                '--data-home', str(data), '--config', str(path)],
-                              capture_output=True, text=True, timeout=30)
+                              capture_output=True, text=True, encoding='utf-8', timeout=30)
     first = install()
     assert first.returncode == 0, first.stderr[-1200:]
     merged = json.loads(config.read_text(encoding='utf-8'))
@@ -66,7 +66,7 @@ with tempfile.TemporaryDirectory(prefix='redactor-friend-') as temporary:
     service = merged['mcpServers']['document-redactor']
     environment = {**os.environ, **service['env'], 'CODEBUDDY_HOST': 'workbuddy-desktop'}
     process = subprocess.Popen(['node', *service['args']], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                               stderr=subprocess.PIPE, text=True, env=environment)
+                               stderr=subprocess.PIPE, text=True, encoding='utf-8', env=environment)
     lines = queue.Queue()
     def collect():
         for line in process.stdout:
