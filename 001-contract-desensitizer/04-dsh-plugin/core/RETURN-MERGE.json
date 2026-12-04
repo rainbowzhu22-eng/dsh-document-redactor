@@ -4,8 +4,8 @@
   "baseline_manifest_sha256": "3c2708d865bb2aaed69a799811f9c0bdd43d1eec7c4c655f4ae27af79b361e83",
   "return_zip_sha256": "aa40bebaa418db68be5cf459bdf5792ef97830de6bd1c847475516f7cb40d191",
   "return_tgz_sha256": "622863226ba204c08e28c20a31213ae36ee5499d408342009972df711138de65",
-  "local_candidate_version": "1.5.0-dev.4",
-  "source_status": "all-format-export-diagnostics-source-candidate",
+  "local_candidate_version": "1.5.0-dev.6",
+  "source_status": "backend-log-backpressure-correction-local-candidate",
   "preserved": [
     "original R99 provenance, rule template, license and engine selftest entrypoints",
     "confirmed DSH interface and amount/date policy selection"
@@ -35,7 +35,9 @@
     "REDACT-ITER-021@2: local XLSX review and export, supported formula dependency validation and cache invalidation.",
     "REDACT-ITER-021@3: explicit linked amount preview, independent numeric replacements, masked display, formula preservation and residual checks.",
     "REDACT-ITER-021@3: workbook diagnostics report location, reason, and recovery; review can switch a conflicting numeric input to demo amounts.",
-    "REDACT-ITER-026@1: report export step, reason, available Word/PDF/Excel location and recovery from review, generation, restore and download entry points."
+    "REDACT-ITER-026@1: report export step, reason, available Word/PDF/Excel location and recovery from review, generation, restore and download entry points.",
+    "REDACT-ITER-027@1: bounded health/upload response waits, health checks during upload, no automatic upload retries; adapter captures a native watchdog traceback when HTTP service stalls. Windows incident root cause remains unconfirmed.",
+    "REDACT-ITER-027@1: backend stderr inherits service.log directly instead of a host-drained pipe; fixes reproducible HTTP head-of-line blocking when host event loop is unavailable and stderr pipe fills. Original Windows incident trigger not independently confirmed."
   ],
   "files": {
     "SKILL.md": "5426d6701fbf27f7ae4a65533e287a20048db1078aaf2e7c02b13c0022009f0f",
@@ -43,7 +45,7 @@
     "references/第三方组件与许可声明.md": "cc98946e14db9836226e774efce09ddda80c7abb25cdaa9de8a13dc99776f1c8",
     "references/脱敏规则清单.md": "90bc3e4d7aa081801fc64e74bad2ca8c08ee48355c97ee37f70282c5a83aad0a",
     "scripts/contract_app_server.py": "0a7a9ae45ff524e51663b3ed7e10c31d1f5ced97b18a46289ffc9a636211cd36",
-    "scripts/contract_app_ui.py": "da9f523ac92436b5436b1495ab928cc9a27c7e85188504d3b9ddcd0153021e8b",
+    "scripts/contract_app_ui.py": "384de04fbeb47ffe0f42d364bf385e76b228d110471dc55d7310822ddc649907",
     "scripts/contract_docx_comments.py": "2f3c17fdeaa136bf1f803de5f57334eb4bc93dcf3c3f820eb82b8f3675f45f32",
     "scripts/contract_docx_revisions.py": "49141f615439c31671f4144a64529135fd60319745c1769a805e6a032bfa2b92",
     "scripts/contract_pdf_ocr_worker.py": "1c58157eeabba24d76abfe0ad3de3c9cded18c76a41efbdf67ab891018e12bef",

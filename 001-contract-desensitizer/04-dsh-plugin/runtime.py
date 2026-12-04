@@ -6,6 +6,102 @@ from pathlib import Path
 import subprocess
 import sys
 import threading
+import faulthandler
+import http.client
+from datetime import datetime
+
+
+class ServiceDiagnostics:
+    """Capture one stack per stalled period without depending on the GIL or stderr pipe."""
+
+    def __init__(self, root, version, timeout=30, interval=10, request_timeout=2):
+        self.timeout = timeout
+        self.interval = interval
+        self.request_timeout = request_timeout
+        self._stop = threading.Event()
+        self._thread = None
+        self._stream = None
+        self._unhealthy = False
+        try:
+            descriptor = os.open(str(root / "service-diagnostics.log"),
+                                 os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+            self._stream = os.fdopen(descriptor, "a", encoding="utf-8", buffering=1)
+            self._event("starting", plugin_version=version)
+            # CPython's native watchdog can write this even when another thread
+            # holds the GIL. A Python Timer or HTTP heartbeat alone cannot.
+            self._arm()
+        except (OSError, RuntimeError):
+            self.close()
+
+    def _event(self, phase, **values):
+        if self._stream:
+            row = {"at": datetime.now().astimezone().isoformat(timespec="seconds"),
+                   "pid": os.getpid(), "phase": phase}
+            row.update(values)
+            self._stream.write(json.dumps(row, ensure_ascii=False) + "\n")
+            self._stream.flush()
+
+    def _arm(self):
+        faulthandler.dump_traceback_later(self.timeout, repeat=False,
+                                        file=self._stream, exit=False)
+
+    def monitor(self, port):
+        if not self._stream:
+            return
+        self._event("listening", port=port)
+
+        def run():
+            while not self._stop.is_set():
+                connection = http.client.HTTPConnection("127.0.0.1", port,
+                                                        timeout=self.request_timeout)
+                healthy = False
+                try:
+                    connection.request("GET", "/health")
+                    response = connection.getresponse()
+                    body = response.read(4097)
+                    healthy = (response.status == 200 and len(body) <= 4096
+                               and json.loads(body).get("service") == "contract_app_server")
+                except (OSError, ValueError, http.client.HTTPException, AttributeError):
+                    pass
+                finally:
+                    connection.close()
+                if self._stop.is_set():
+                    return
+                try:
+                    if healthy:
+                        if self._unhealthy:
+                            self._event("health-restored")
+                        self._unhealthy = False
+                        self._arm()
+                    elif not self._unhealthy:
+                        self._unhealthy = True
+                        self._event("health-unresponsive")
+                    # A failed probe must not reset the native dump deadline.
+                except (OSError, RuntimeError):
+                    return
+                self._stop.wait(self.interval)
+
+        self._thread = threading.Thread(target=run, name="service-health-watch", daemon=True)
+        self._thread.start()
+
+    def close(self):
+        self._stop.set()
+        if self._stream:
+            faulthandler.cancel_dump_traceback_later()
+        if self._thread and self._thread is not threading.current_thread():
+            self._thread.join(self.request_timeout + 1)
+        if self._stream:
+            faulthandler.cancel_dump_traceback_later()
+        if self._stream and not (self._thread and self._thread.is_alive()):
+            try:
+                self._event("stopped")
+            except OSError:
+                pass
+            try:
+                self._stream.close()
+            except OSError:
+                pass
+            self._stream = None
 
 DOWNLOAD_SOURCES = {
     "default": None,
@@ -83,11 +179,21 @@ def main():
         return
     os.environ["CONTRACT_DESENSITIZER_RULES_DIR"] = str(root / "rules")
     sys.path.insert(0, str(core / "scripts"))
+    version = json.loads((package / "package.json").read_text(encoding="utf-8"))["version"]
+    diagnostics = ServiceDiagnostics(root, version)
+    try:
+        serve(root, diagnostics)
+    finally:
+        diagnostics.close()
+
+
+def serve(root, diagnostics):
     import contract_app_server as server
     import presentation
     presentation.install(server)
     server.D.enforce_offline = lambda: None  # Same loopback startup behavior as R99 main().
     httpd = server.start_app_server("127.0.0.1", 0, str(root / "sessions"))
+    diagnostics.monitor(httpd.server_port)
     server._prewarm_pdf_ocr()
     # The private stdin pipe is held only by our owner. EOF also covers an owner
     # crash or direct termination, where plugin disposal cannot run.

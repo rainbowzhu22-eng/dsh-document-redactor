@@ -726,15 +726,47 @@ var drop=document.getElementById('drop'),
 
 var LABEL={redact:'进入左右对比 →',restore:'上传并还原 →'};
 var uploadInFlight=false,healthFailures=0,pendingRulesConfirmSha=null;
+var activeUploadAbort=null,healthCheckInFlight=false;
+
+async function requestUploadJSON(url,options,timeoutMs){
+  options=options||{};
+  var controller=new AbortController(),timer,abortHandler;
+  var external=options.signal;
+  function failure(code,message){var error=new Error(message);error.code=code;return error;}
+  var interrupted=new Promise(function(resolve,reject){
+    abortHandler=function(){controller.abort();reject(failure('LOCAL_SERVICE_UNAVAILABLE','本地服务未响应'));};
+    if(external){
+      external.addEventListener('abort',abortHandler,{once:true});
+      if(external.aborted)abortHandler();
+    }
+  });
+  var deadline=new Promise(function(resolve,reject){
+    timer=setTimeout(function(){
+      reject(failure('LOCAL_REQUEST_TIMEOUT','等待本地服务超时'));
+      controller.abort();
+    },timeoutMs);
+  });
+  try{
+    var operation=(async function(){
+      var response=await fetch(url,Object.assign({},options,{signal:controller.signal}));
+      var payload=await response.json();
+      return {response:response,payload:payload};
+    })();
+    return await Promise.race([operation,deadline,interrupted]);
+  }finally{
+    clearTimeout(timer);
+    if(external)external.removeEventListener('abort',abortHandler);
+  }
+}
 
 function serviceHelp(){
   return '本地脱敏服务连接失败。请重新运行工具；服务恢复后点击“检测本地服务状态”。服务重启后，未清理明文的PDF可从历史记录继续；已清理明文的PDF不能继续复核。DOCX、TXT、Markdown的未完成复核状态须重新上传。';
 }
 async function serviceAvailable(){
   try{
-    var r=await fetch('/health',{cache:'no-store'});
-    if(!r.ok)return false;
-    var j=await r.json();
+    var result=await requestUploadJSON('/health',{cache:'no-store'},3000);
+    if(!result.response.ok)return false;
+    var j=result.payload;
     return j.service==='contract_app_server';
   }catch(e){return false;}
 }
@@ -818,7 +850,8 @@ function syncFileMode(){
 function syncBtn(){
   var has=fileInput.files && fileInput.files.length;
   var policyReady=modeInput.value!=='redact'||!!policySelect.value;
-  submitBtn.disabled=!has||!policyReady;
+  submitBtn.disabled=uploadInFlight||!has||!policyReady;
+  if(uploadInFlight)return;
   submitBtn.textContent=LABEL[modeInput.value]||'下一步';
   hint.textContent = !has ? '请先选择文件' : !policyReady ? '请选择金额、日期的处理方式' : '已就绪，点击开始处理';
   updatePolicyHelp();
@@ -852,6 +885,7 @@ drop.addEventListener('drop',function(e){
 
 document.getElementById('upload-form').addEventListener('submit',async function(ev){
   ev.preventDefault();
+  if(uploadInFlight)return;
   var f=fileInput.files[0];
   if(!f){ return; }
   if(modeInput.value==='redact'&&!policySelect.value){
@@ -862,8 +896,8 @@ document.getElementById('upload-form').addEventListener('submit',async function(
   submitBtn.disabled=true;
   uploadInFlight=true;
   recheckButton.hidden=true;
-  submitBtn.textContent='上传与识别中…';
-  resultEl.innerHTML='<div class="alert info"><span class="i">⏳</span><span>正在上传并识别敏感信息，文件较大时请稍候…</span></div>';
+  submitBtn.textContent='正在检查本地服务…';
+  resultEl.innerHTML='<div class="alert info"><span class="i">⏳</span><span>正在检查本地服务，文件尚未上传…</span></div>';
   try{
     if(!await serviceAvailable()){
       showUploadError(serviceHelp()+'当前没有发送合同内容。',true);
@@ -876,9 +910,23 @@ document.getElementById('upload-form').addEventListener('submit',async function(
     fd.append('case_name',document.getElementById('case-name').value.trim());
     if(pendingRulesConfirmSha){ fd.append('rules_confirm_sha256',pendingRulesConfirmSha); }
     pendingRulesConfirmSha=null;
-    var r;
-    try{r=await fetch('/api/upload',{method:'POST',body:fd});}
+    var r,j;
+    submitBtn.textContent='上传与识别中…';
+    resultEl.innerHTML='<div class="alert info"><span class="i">⏳</span><span>正在上传并识别敏感信息…</span></div>';
+    activeUploadAbort=new AbortController();
+    try{
+      var uploadResult=await requestUploadJSON('/api/upload',{
+        method:'POST',body:fd,signal:activeUploadAbort.signal
+      },120000);
+      r=uploadResult.response;j=uploadResult.payload;
+    }
     catch(networkError){
+      if(networkError.code==='LOCAL_REQUEST_TIMEOUT'||networkError.code==='LOCAL_SERVICE_UNAVAILABLE'){
+        var waitingError=new Error((networkError.code==='LOCAL_REQUEST_TIMEOUT'?'等待识别结果超时。':'本地脱敏服务未响应。')+
+          '处理可能仍在继续，本次上传是否已生成项目尚不能确认。请先查看历史记录，确认没有新项目后再重试，避免重复上传。');
+        waitingError.localServiceUnavailable=networkError.code==='LOCAL_SERVICE_UNAVAILABLE';
+        throw waitingError;
+      }
       if(!await serviceAvailable()){
         var serviceError=new Error(serviceHelp()+'本次上传是否已生成项目无法确认，请先查看历史记录。');
         serviceError.localServiceUnavailable=true;
@@ -886,8 +934,6 @@ document.getElementById('upload-form').addEventListener('submit',async function(
       }
       throw new Error('上传连接中断，但本地服务仍可连接，无法确认是否已生成项目。请先查看历史记录，避免重复上传；确认没有新项目后再重新选择文件重试，并检查启动器窗口或server.log。');
     }
-    var j;
-    try{j=await r.json();}catch(parseError){throw new Error('服务响应无法读取。请先查看历史记录确认是否已生成项目，再决定是否重试。');}
     if(!r.ok||!j.ok){
       if(j&&j.code==='RULES_DELETION_CONFIRM'){ showRuleDeletionConfirm(j); return; }
       if(j&&typeof j.code==='string'&&j.code.indexOf('RULES')===0){ showRulesError(j); return; }
@@ -899,6 +945,7 @@ document.getElementById('upload-form').addEventListener('submit',async function(
   }catch(e){
     showUploadError(e.message||e,!!e.localServiceUnavailable);
   }finally{
+    activeUploadAbort=null;
     uploadInFlight=false;
     submitBtn.disabled=false;
     syncBtn();
@@ -915,11 +962,15 @@ recheckButton.addEventListener('click',async function(){
   recheckButton.disabled=false;
 });
 setInterval(async function(){
-  if(document.hidden||uploadInFlight)return;
-  if(await serviceAvailable()){healthFailures=0;return;}
-  healthFailures++;
-  if(healthFailures>=2&&fileInput.files.length&&!recheckButton.hidden)return;
-  if(healthFailures>=2&&fileInput.files.length){showUploadError(serviceHelp()+'网页暂时无法连接服务。',true);}
+  if(document.hidden||healthCheckInFlight)return;
+  healthCheckInFlight=true;
+  try{
+    if(await serviceAvailable()){healthFailures=0;return;}
+    healthFailures++;
+    if(uploadInFlight&&activeUploadAbort){activeUploadAbort.abort();return;}
+    if(healthFailures>=2&&fileInput.files.length&&!recheckButton.hidden)return;
+    if(healthFailures>=2&&fileInput.files.length){showUploadError(serviceHelp()+'网页暂时无法连接服务。',true);}
+  }finally{healthCheckInFlight=false;}
 },12000);
 syncFileMode();
 </script>

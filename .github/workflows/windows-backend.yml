@@ -1,0 +1,38 @@
+# Prepared for the development branch only. No deployment or release steps.
+name: Windows backend log backpressure
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  backend:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: candidate
+      - uses: actions/checkout@v4
+        with:
+          ref: e2cf0526d6d3c615a5a714666dbfb522e34cab44
+          path: baseline
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install the plugin's declared Windows dependencies
+        shell: pwsh
+        run: >-
+          python -m pip install --quiet --disable-pip-version-check
+          --only-binary=:all: --timeout 30 --retries 1
+          -r candidate/001-contract-desensitizer/04-dsh-plugin/core/scripts/requirements.txt
+          -c candidate/001-contract-desensitizer/04-dsh-plugin/constraints.txt
+      - name: Reproduce released backend stall and verify corrected health, upload, logs and shutdown
+        shell: pwsh
+        run: |
+          $env:REDACTOR_TEST_PYTHON = (Get-Command python).Source
+          $env:REDACTOR_TEST_BASELINE_DIR = Join-Path $pwd 'baseline/001-contract-desensitizer/04-dsh-plugin'
+          $env:REDACTOR_TEST_PACKAGE_DIR = Join-Path $pwd 'candidate/001-contract-desensitizer/04-dsh-plugin'
+          node --test candidate/tests/backend-log-backpressure.test.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
