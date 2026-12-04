@@ -179,6 +179,10 @@ def main():
         return
     os.environ["CONTRACT_DESENSITIZER_RULES_DIR"] = str(root / "rules")
     sys.path.insert(0, str(core / "scripts"))
+    # Do this before ServiceDiagnostics: its native watchdog is also a thread.
+    # Environment validation uses another process and cannot preload this one.
+    import contract_app_server as server
+    server._prepare_native_dependencies()
     version = json.loads((package / "package.json").read_text(encoding="utf-8"))["version"]
     diagnostics = ServiceDiagnostics(root, version)
     try:
