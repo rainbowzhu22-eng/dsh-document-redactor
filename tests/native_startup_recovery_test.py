@@ -65,12 +65,12 @@ assert p['stage']=='processing' and p['done']==0 and len(p['pages'])==18
         # recovery, or any production function.
         audit = self.root/'audit'; audit.mkdir()
         audit_file = self.root/'native-import.jsonl'
-        hook = '''import sys, threading, json, os
+        hook = '''import sys, threading, json, os, traceback
 class NativeAudit:
  def find_spec(self,name,path=None,target=None):
   if name=='numpy':
    with open(AUDIT,'a') as stream:
-    stream.write(json.dumps({'module':name,'thread':threading.current_thread().name,'main':threading.current_thread() is threading.main_thread(),'diagnostics_exists':os.path.exists(DIAGNOSTICS)})+'\\n')
+    stream.write(json.dumps({'module':name,'thread':threading.current_thread().name,'main':threading.current_thread() is threading.main_thread(),'diagnostics_exists':os.path.exists(DIAGNOSTICS),'threads':[t.name for t in threading.enumerate()],'callers':[(os.path.basename(f.filename),f.name) for f in traceback.extract_stack(limit=12)]})+'\\n')
   return None
 sys.meta_path.insert(0,NativeAudit())
 '''
@@ -94,7 +94,7 @@ sys.meta_path.insert(0,NativeAudit())
         self.port = urlsplit(event['url']).port
         return audit_file
 
-    def test_released_dev6_cold_numpy_load_occurs_in_recovered_pdf_worker(self):
+    def test_released_dev6_cold_numpy_load_occurs_after_service_threads_start(self):
         self.seed_pdf()
         package = Path(os.environ.get('REDACTOR_TEST_BASELINE_DIR', self.root/'baseline/package'))
         if 'REDACTOR_TEST_BASELINE_DIR' not in os.environ:
@@ -111,8 +111,12 @@ sys.meta_path.insert(0,NativeAudit())
             time.sleep(.05)
         self.assertTrue(audit.exists())
         event = json.loads(audit.read_text().splitlines()[0])
-        self.assertFalse(event['main'], event)
-        self.assertTrue(event['thread'].startswith('pdf-job-'), event)
+        # Which thread wins the first import is a race: Windows prewarm can win
+        # instead of PDF recovery. The unsafe invariant is loading AFTER the
+        # diagnostic/service threads are already allowed to start.
+        self.assertTrue(event['diagnostics_exists'], event)
+        self.assertTrue(any(name.startswith(('pdf-job-', 'service-health-watch'))
+                            for name in event['threads']), event)
         print('released ordering evidence:', json.dumps(event), flush=True)
 
     def test_corrected_cold_start_recovers_18_pages_while_health_stays_responsive(self):
@@ -121,6 +125,10 @@ sys.meta_path.insert(0,NativeAudit())
         event = json.loads(audit.read_text().splitlines()[0])
         self.assertTrue(event['main'], event)
         self.assertFalse(event['diagnostics_exists'], event)
+        self.assertFalse(any(name.startswith(('pdf-job-', 'service-health-watch', 'pdf-ocr-'))
+                             for name in event['threads']), event)
+        sys.path.insert(0, str(CANDIDATE/'core/scripts'))
+        from contract_pdf_project import load as load_project
         deadline = time.monotonic()+45
         health_checks = 0
         while time.monotonic()<deadline:
@@ -132,7 +140,9 @@ sys.meta_path.insert(0,NativeAudit())
                 health_checks+=1
             finally:
                 connection.close()
-            project=json.loads((self.root/'sessions'/SID/'pdf-project.json').read_text())
+            # Use the same bounded transient Windows file-lock retry as the app.
+            # Persistent read errors remain failures.
+            project=load_project(str(self.root/'sessions'), SID)
             if project['stage'] not in ('pending','processing'):
                 break
             time.sleep(.05)
