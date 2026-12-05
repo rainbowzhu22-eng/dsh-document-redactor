@@ -1,6 +1,6 @@
 # 文书脱敏工作台
 
-**WorkBuddy 自动准备接入（0.5.0-beta.2已验候选）：** 复用48个未改动的dev.7引擎文件，补齐Python自动准备、免Git分发和双平台启动。同一CI运行包已在macOS ARM／Intel、Windows x64通过原生安装、准备、DOCX正式导出及重启验证。[接入开发入口](workbuddy-mcp/README.md)记录交付与授权范围。未发布npm或市场，真实WorkBuddy市场安装界面尚未验收。
+**WorkBuddy 自动准备接入（0.5.0-beta.2已验候选）：** 复用48个未改动的dev.7引擎文件，补齐Python自动准备、免Git分发和双平台启动。同一CI运行包已在macOS ARM／Intel、Windows x64通过原生安装、准备、DOCX正式导出及重启验证。[接入开发入口](workbuddy-mcp/README.md)记录交付与授权范围。补充的WorkBuddy5.12.3（macOS ARM）本地原包安装、内嵌打开、上传、复核和导出已通过；未发布npm或市场，市场下载入口未验证。
 
 **在 DSH 里，三步完成文书脱敏。**
 

@@ -172,14 +172,18 @@
     "localRuntimePackagesBuilt": 1,
     "ciRuntimePackagesBuilt": 2,
     "frontendBuilds": 0,
-    "modelCalls": 0
+    "modelCalls": 0,
+    "modelCallsScope": "Previous scripted/CI batch only; GUI host usage recorded separately in modelUsage",
+    "realWorkBuddyClientRuns": 1,
+    "realWorkBuddyFreshPreparations": 1,
+    "localMacArmColdStartsScope": "Two earlier scripted runs; new real-client fresh preparation counted separately"
   },
-  "realWorkBuddyUi": false,
+  "realWorkBuddyUi": true,
   "npmAuthenticated": false,
   "npmPublished": false,
   "marketplacePublished": false,
   "dailyConfigurationModified": false,
-  "modelCalls": 0,
+  "modelCalls": null,
   "history": {
     "beta1AndDiagnostic": {
       "version": "0.5.0-beta.1",
@@ -383,5 +387,87 @@
         "artifactId": 15931680511
       }
     }
+  },
+  "workbuddyClientAcceptance": {
+    "state": "completed-passed",
+    "authorization": "先不发布，不代表不用做真实客户端验收。继续用这个 beta.2 包，在 WorkBuddy 里做一次安装、打开、上传、脱敏和导出的完整验证，仍然不要发布 npm 或市场。",
+    "authorizedRuns": 1,
+    "runsStarted": 1,
+    "archiveSha256": "a58bcf351ae98accf709f874701f11dd7b23d07145939135c8e013b0c0845af2",
+    "localTgzOverride": true,
+    "evidenceDirectory": "/Users/rainbow/.codex/worktrees/workbuddy-zero-setup/candidate-1.4.2/workbuddy-mcp/.artifacts/ci-47516216696/workbuddy-client",
+    "npmPublished": false,
+    "marketplacePublished": false,
+    "result": {
+      "pass": true,
+      "client": "WorkBuddy",
+      "clientVersion": "5.12.3",
+      "platform": "darwin",
+      "arch": "arm64",
+      "archiveSha256": "a58bcf351ae98accf709f874701f11dd7b23d07145939135c8e013b0c0845af2",
+      "installedVersion": "0.5.0-beta.2",
+      "installedFileHashesMatched": 70,
+      "installMethod": "WorkBuddy custom MCP UI; trust confirmed in UI; npm exec of original local TGZ offline",
+      "localTgzOverride": true,
+      "runtimeRepacked": false,
+      "gitOnPath": false,
+      "pythonOnPath": false,
+      "flow": [
+        "install and discover five tools",
+        "host redaction_open",
+        "embedded Python and dependency preparation",
+        "native file picker upload",
+        "recognize and review two email replacements",
+        "export and native local save"
+      ],
+      "uiExport": {
+        "applied": 2,
+        "skipped": 0,
+        "sid": "7514be137ac0",
+        "path": "/Users/rainbow/.codex/worktrees/workbuddy-zero-setup/candidate-1.4.2/workbuddy-mcp/.artifacts/ci-47516216696/workbuddy-client/data/workbench-data/exports/31d9a8cd908bd30fb5665c6fb2132e97.docx",
+        "bytes": 19103,
+        "sha256": "c2a39fbc9e717975065b182028ac7cef3ecc5daa99c84470bd2485191d6bec9a",
+        "originalUnchanged": true,
+        "sourceSha256": "d12138cb6a98c801e9d4ff9b37426fbdd3d2449c2e16f940a2da212ed07955e8",
+        "emailValuesRemovedFromAllZipParts": true,
+        "headingAndTableRetained": true,
+        "clauseRetained": true
+      },
+      "hostUsage": {
+        "turns": 1,
+        "purpose": "open tool only; document not attached to chat",
+        "model": "Hy4 flash",
+        "apiCallCount": null,
+        "aiRuleGeneration": false
+      },
+      "artifactCheckRecovery": "Initial checker assumed doubled brackets; corrected to actual engine single-bracket labels. Same export reused; no product patch or second export.",
+      "npmPublished": false,
+      "marketplacePublished": false,
+      "screenshots": [
+        "01-installed.png",
+        "02-preparing.png",
+        "03-ready.png",
+        "04-review.png",
+        "05-exported.png"
+      ],
+      "cleanup": {
+        "isolatedDesktopStopped": true,
+        "ownedProcessesStopped": true,
+        "pilotMcpRestored": true,
+        "dailyWorkBuddyRestored": true,
+        "dailyMcpUnchanged": true
+      }
+    },
+    "additionalCiRuns": 0,
+    "additionalRuntimeBuilds": 0,
+    "runtimePackageChanged": false
+  },
+  "realWorkBuddyUiScope": "macOS ARM, WorkBuddy 5.12.3, original local beta.2 TGZ in custom MCP UI; one DOCX flow; no marketplace or Windows GUI claim",
+  "modelUsage": {
+    "previousNativeAutomationApiCalls": 0,
+    "realWorkBuddyHostTurns": 1,
+    "realWorkBuddyApiCallCount": null,
+    "documentSentToChat": false,
+    "aiRuleGeneration": false
   }
 }
