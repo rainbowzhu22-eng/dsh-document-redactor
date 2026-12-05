@@ -1,4 +1,4 @@
-import { mkdtemp, mkdir, readFile, writeFile, realpath, rm, symlink, copyFile, readdir, stat } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, writeFile, realpath, rm, symlink, readdir, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -16,9 +16,9 @@ const temp = await mkdtemp(join(tmpdir(), 'workbuddy-native-cold-'));
 const home = join(temp, 'private data');
 const bin = join(temp, 'only-node'); await mkdir(bin);
 const windows = process.platform === 'win32';
-if (windows) await copyFile(process.execPath, join(bin, 'node.exe')); else await symlink(process.execPath, join(bin, 'node'));
+if (!windows) await symlink(process.execPath, join(bin, 'node'));
 const npmCli = windows ? join(dirname(process.execPath), 'node_modules/npm/bin/npm-cli.js') : await realpath(join(dirname(process.execPath), 'npm'));
-const env = { ...process.env, PATH: windows ? bin + ';' + join(process.env.SystemRoot, 'System32') : bin + ':/bin',
+const env = { ...process.env, PATH: windows ? dirname(process.execPath) + ';' + join(process.env.SystemRoot, 'System32') : bin + ':/bin',
   DOCUMENT_REDACTOR_HOME: home, CODEBUDDY_HOST: 'workbuddy-desktop', npm_config_cache: join(temp, 'npm-cache') };
 for (const key of ['DSH_HOME', 'DSH_REDACTOR_PYTHON', 'PYTHONPATH', 'PYTHONHOME', 'VIRTUAL_ENV']) delete env[key];
 for (const command of ['git', 'python', 'python3']) assert.equal(spawnSync(command, ['--version'], { env }).error?.code, 'ENOENT', command + ' unexpectedly available');
@@ -117,6 +117,6 @@ try {
   await stop();
   report.ownedProcessesStopped = true;
   await writeFile(join(output, 'result.json'), JSON.stringify(report, null, 2) + '\n');
-  if (report.pass) await rm(temp, { recursive: true, force: true });
+  if (report.pass) await rm(temp, { recursive: true, force: true, maxRetries: 8, retryDelay: 200 });
   else console.error('Cold-start evidence retained in task-owned temporary directory; no daily data was changed.');
 }

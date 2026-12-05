@@ -52,7 +52,16 @@ export async function stageRuntime(output) {
   await writeFile(join(runtime, 'package.json'), JSON.stringify(npmPackage, null, 2) + '\n');
   await copyFile(join(engine, 'LICENSE'), join(runtime, 'LICENSE'));
   await copyFile(join(adapter, 'THIRD-PARTY-NOTICES.txt'), join(runtime, 'THIRD-PARTY-NOTICES.txt'));
-  await copyFile(join(adapter, 'README.md'), join(runtime, 'README.md'));
+  const meta = JSON.parse(await readFile(join(adapter, 'marketplace/connector-meta.json'), 'utf8'));
+  let readme = await readFile(join(adapter, 'marketplace/README.runtime.md'), 'utf8');
+  for (const [name, value] of Object.entries({ VERSION: config.version, ENGINE_VERSION: baseline.version,
+    MIN_WORKBUDDY: meta.minWorkbuddyVersion })) {
+    if (typeof value !== 'string' || !value) throw Error('MISSING_RUNTIME_README_BASELINE');
+    readme = readme.replaceAll('{{' + name + '}}', value);
+  }
+  if (/\{\{[^}]+\}\}/.test(readme)) throw Error('UNRESOLVED_RUNTIME_README_BASELINE');
+  await writeFile(join(runtime, 'README.md'), readme);
+  sourceHashes['README.md'] = hash(readme);
   await access(join(adapter, 'node_modules/tar/package.json'));
   await access(join(adapter, 'node_modules/undici/package.json'));
   await cp(join(adapter, 'node_modules'), join(runtime, 'node_modules'), { recursive: true });
@@ -60,7 +69,6 @@ export async function stageRuntime(output) {
   await mkdir(join(connector, 'skills/document-redaction'), { recursive: true });
   for (const name of ['icon.svg', 'skills/document-redaction/SKILL.md'])
     await copyFile(join(adapter, 'marketplace', name), join(connector, name));
-  const meta = JSON.parse(await readFile(join(adapter, 'marketplace/connector-meta.json'), 'utf8'));
   if (meta.name !== '文书脱敏工作台') throw Error('PRODUCT_NAME_MISMATCH');
   meta.version = config.version;
   await writeFile(join(connector, 'connector-meta.json'), JSON.stringify(meta, null, 2) + '\n');

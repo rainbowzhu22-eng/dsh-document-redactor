@@ -131,7 +131,8 @@
         "stage": "dependency preparation",
         "error": "ENVIRONMENT_FAILED"
       }
-    }
+    },
+    "archiveName": "xingchen-workbuddy-document-redactor-0.5.0-beta.1.tgz"
   },
   "diagnosticPreparation": {
     "runtimePackageChanged": false,
@@ -142,7 +143,7 @@
     ],
     "testsPassed": 2,
     "affectedRetentionRecheckPassed": 1,
-    "additionalCiRunsStarted": 0,
+    "additionalCiRunsStarted": 1,
     "proposedCiRuns": 1,
     "proposedJobs": [
       "Windows-x64",
@@ -150,9 +151,65 @@
     ],
     "rebuilds": 0,
     "additionalLocalColdStarts": 0,
-    "state": "approved",
+    "state": "executed",
     "authorization": "确认，追加1次诊断CI，只跑Windows和Intel Mac两个job，复用原包，不重打包、不重跑ARM，也不发布npm或市场。",
     "approvedOn": "2026-12-05",
-    "ciRunsStarted": 0
+    "ciRunsStarted": 1
+  },
+  "sourceVersion": "0.5.0-beta.2",
+  "diagnosticResult": {
+    "runId": 47514803275,
+    "url": "https://github.com/rainbowzhu22-eng/dsh-document-redactor/actions/runs/47514803275",
+    "sourceCommit": "3864798e478a09668d987d0416946d1c94f6bb22",
+    "jobs": 2,
+    "rebuilds": 0,
+    "sameArchiveSha256": "7268c9c6ac2251624b7a3152f202a07c5884696c0e0283bca55e64a9c2c67554",
+    "windows": {
+      "mcpPassed": true,
+      "tools": 5,
+      "jobPassed": false,
+      "coldPreparationReached": false,
+      "failure": "Test cleanup EPERM unlink of copied only-node/node.exe",
+      "jobId": 145657867539
+    },
+    "macosIntel": {
+      "passed": false,
+      "failure": "cryptography source wheel build invoked Rust; cc linker not available",
+      "pythonInterpreterPassed": true,
+      "jobId": 145657867328,
+      "artifactId": 15929793485
+    }
+  },
+  "repairCandidate": {
+    "version": "0.5.0-beta.2",
+    "state": "source-fixed-not-built",
+    "engineChanged": false,
+    "changes": [
+      "Managed pip uses binary wheels only and clears conflicting no-binary policy",
+      "Windows test PATH uses existing Node directory instead of copying a locked executable; still asserts Git/Python unavailable",
+      "Cleanup waits for owned daemon exit and retries transient file removal",
+      "CI artifact names and protocol version checks read their authoritative manifests"
+    ],
+    "targetedEnvironmentPolicyPassed": true,
+    "additionalBuilds": 0,
+    "additionalCiRuns": 0,
+    "additionalLocalColdStarts": 0,
+    "verificationProposed": {
+      "ciRuns": 1,
+      "ciJobs": [
+        "package",
+        "Windows-x64",
+        "macOS-Intel"
+      ],
+      "localMacArmColdStarts": 1,
+      "sameArtifactAllPlatforms": true,
+      "reusesEngineRegression": true,
+      "publish": false,
+      "state": "approved",
+      "authorization": "批准完整修复验证批次",
+      "approvedOn": "2026-12-05",
+      "ciRunsStarted": 0,
+      "localMacArmColdStartsStarted": 0
+    }
   }
 }

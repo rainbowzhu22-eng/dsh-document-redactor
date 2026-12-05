@@ -28,7 +28,8 @@ export function selectAsset(platform = process.platform, arch = process.arch, re
 }
 
 export function pythonEnvironment(env = process.env) {
-  const clean = { ...env, PYTHONNOUSERSITE: '1', PYTHONDONTWRITEBYTECODE: '1' };
+  const clean = { ...env, PYTHONNOUSERSITE: '1', PYTHONDONTWRITEBYTECODE: '1',
+    PIP_ONLY_BINARY: ':all:', PIP_NO_BINARY: ':none:' };
   delete clean.PYTHONHOME;
   delete clean.PYTHONPATH;
   return clean;

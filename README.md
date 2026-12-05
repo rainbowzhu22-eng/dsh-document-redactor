@@ -1,6 +1,6 @@
 # 文书脱敏工作台
 
-**WorkBuddy 自动准备接入开发（0.5.0-beta.1）：** 本分支复用未改动的dev.7引擎，新增Python自动准备、免Git分发和双平台启动。实现、候选制品、定向检查和待批准的原生集成范围见[WorkBuddy接入入口](workbuddy-mcp/README.md)。当前未发布npm或市场，未替换0.4.1提审资产。
+**WorkBuddy 自动准备接入开发（0.5.0-beta.2源码候选）：** 本分支复用未改动的dev.7引擎，新增Python自动准备、免Git分发和双平台启动。实现、候选制品、定向检查和待批准的原生集成范围见[WorkBuddy接入入口](workbuddy-mcp/README.md)。当前未发布npm或市场，未替换0.4.1提审资产。
 
 **在 DSH 里，三步完成文书脱敏。**
 

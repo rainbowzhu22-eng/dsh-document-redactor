@@ -1,23 +1,22 @@
-import { mkdtemp, mkdir, readFile, realpath, rm, symlink, copyFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, realpath, rm, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, dirname, resolve } from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
-import { VERSION } from '../version.mjs';
 import { CONNECT_TIMEOUT_MS } from '../marketplace/prepare.mjs';
 import { captureDiagnostics } from './setup-diagnostics.mjs';
 import { createInterface } from 'node:readline';
 import assert from 'node:assert/strict';
 
 const archive = resolve(process.argv[2]);
+const artifactVersion = JSON.parse(await readFile(join(dirname(archive), 'BUILD.json'), 'utf8')).version;
 const temp = await mkdtemp(join(tmpdir(), 'workbuddy-no-git-'));
 const home = join(temp, 'private data');
 const bin = join(temp, 'only-node'); await mkdir(bin);
 const windows = process.platform === 'win32';
-if (windows) await copyFile(process.execPath, join(bin, 'node.exe'));
-else await symlink(process.execPath, join(bin, 'node'));
+if (!windows) await symlink(process.execPath, join(bin, 'node'));
 const npmCli = windows ? join(dirname(process.execPath), 'node_modules/npm/bin/npm-cli.js') :
   await realpath(join(dirname(process.execPath), 'npm'));
-const env = { ...process.env, PATH: windows ? bin + ';' + join(process.env.SystemRoot, 'System32') : bin + ':/bin',
+const env = { ...process.env, PATH: windows ? dirname(process.execPath) + ';' + join(process.env.SystemRoot, 'System32') : bin + ':/bin',
   DOCUMENT_REDACTOR_HOME: home, CODEBUDDY_HOST: 'workbuddy-desktop', npm_config_cache: join(temp, 'npm-cache') };
 for (const key of ['DSH_HOME', 'DSH_REDACTOR_PYTHON', 'PYTHONPATH', 'PYTHONHOME', 'VIRTUAL_ENV']) delete env[key];
 for (const command of ['git', 'python', 'python3']) assert.equal(spawnSync(command, ['--version'], { env }).error?.code, 'ENOENT', command + ' unexpectedly available');
@@ -40,7 +39,7 @@ try {
   });
   const initialized = await call('initialize', { protocolVersion: '2025-11-25',
     capabilities: { extensions: { 'io.modelcontextprotocol/ui': {} } }, clientInfo: { name: 'package-smoke', version: '1' } });
-  assert.equal(initialized.serverInfo.version, VERSION);
+  assert.equal(initialized.serverInfo.version, artifactVersion);
   child.stdin.write('{"jsonrpc":"2.0","method":"notifications/initialized"}\n');
   const tools = await call('tools/list'); assert.equal(tools.tools.length, 5);
   assert.equal(tools.tools[0]._meta.workbuddy.ui.launchSurface, 'panel');
@@ -63,10 +62,12 @@ try {
   if (!daemon) { try { daemon = JSON.parse(await readFile(join(home, 'workbench-state.json'), 'utf8')).pid; } catch {} }
   if (Number.isSafeInteger(daemon) && daemon > 1) {
     try { process.kill(daemon, 'SIGTERM'); } catch (e) { if (e.code !== 'ESRCH') throw e; }
-    for (let i = 0; i < 30; i++) {
+    let stopped = false;
+    for (let i = 0; i < 50; i++) {
       try { process.kill(daemon, 0); await new Promise(r => setTimeout(r, 100)); }
-      catch (e) { if (e.code === 'ESRCH') break; throw e; }
+      catch (e) { if (e.code === 'ESRCH') { stopped = true; break; } throw e; }
     }
+    if (!stopped) throw Error('OWNED_DAEMON_DID_NOT_EXIT');
   }
-  await rm(temp, { recursive: true, force: true });
+  await rm(temp, { recursive: true, force: true, maxRetries: 8, retryDelay: 200 });
 }

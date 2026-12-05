@@ -9,20 +9,26 @@ jobs:
   package:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    outputs:
+      archive: ${{ steps.target.outputs.archive }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '24.14.1'
       - run: npm ci --ignore-scripts --no-audit --no-fund --prefix workbuddy-mcp
+      - name: Read the package version from the source manifest
+        id: target
+        run: >-
+          node -e "const fs=require('fs');const p=JSON.parse(fs.readFileSync('workbuddy-mcp/package.json'));fs.appendFileSync(process.env.GITHUB_OUTPUT,'version='+p.version+'\narchive='+p.name+'-'+p.version+'.tgz\n')"
       - run: node workbuddy-mcp/marketplace/prepare.mjs
       - uses: actions/upload-artifact@v4
         with:
           name: workbuddy-runtime
           path: |
-            workbuddy-mcp/.artifacts/0.5.0-beta.1/*.tgz
-            workbuddy-mcp/.artifacts/0.5.0-beta.1/BUILD.json
-            workbuddy-mcp/.artifacts/0.5.0-beta.1/SHA256SUMS.txt
+            workbuddy-mcp/.artifacts/${{ steps.target.outputs.version }}/*.tgz
+            workbuddy-mcp/.artifacts/${{ steps.target.outputs.version }}/BUILD.json
+            workbuddy-mcp/.artifacts/${{ steps.target.outputs.version }}/SHA256SUMS.txt
   native:
     needs: package
     strategy:
@@ -41,14 +47,16 @@ jobs:
           name: workbuddy-runtime
           path: candidate
       - name: Offline install without Git or Python
-        run: node workbuddy-mcp/test/package-smoke.mjs candidate/xingchen-workbuddy-document-redactor-0.5.0-beta.1.tgz
+        run: node workbuddy-mcp/test/package-smoke.mjs candidate/${{ needs.package.outputs.archive }} diagnostics/offline
       - name: Cold preparation, synthetic DOCX and restart reuse
-        run: node workbuddy-mcp/test/cold-start.mjs candidate/xingchen-workbuddy-document-redactor-0.5.0-beta.1.tgz acceptance
+        run: node workbuddy-mcp/test/cold-start.mjs candidate/${{ needs.package.outputs.archive }} acceptance
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: workbuddy-${{ matrix.os }}
           path: |
+            diagnostics/offline/diagnostics.json
+            acceptance/diagnostics.json
             acceptance/result.json
             acceptance/source.docx
             acceptance/export.docx

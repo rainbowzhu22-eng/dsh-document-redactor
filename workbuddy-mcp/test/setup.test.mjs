@@ -34,8 +34,10 @@ test('platform selection covers both Macs and Windows, and isolates Python envir
     ['win32','x64','win32-x64'], ['win32','arm64','win32-x64']])
     assert.equal(selectAsset(platform, arch).key, key);
   assert.throws(() => selectAsset('linux', 'x64'), { code: 'UNSUPPORTED_PLATFORM' });
-  const env = pythonEnvironment({ PYTHONHOME: 'other', PYTHONPATH: 'other', KEEP: 'yes' });
+  const env = pythonEnvironment({ PYTHONHOME: 'other', PYTHONPATH: 'other', KEEP: 'yes',
+    PIP_ONLY_BINARY: ':none:', PIP_NO_BINARY: ':all:' });
   assert.equal(env.PYTHONHOME, undefined); assert.equal(env.PYTHONPATH, undefined); assert.equal(env.KEEP, 'yes');
+  assert.equal(env.PIP_ONLY_BINARY, ':all:'); assert.equal(env.PIP_NO_BINARY, ':none:');
 });
 
 test('cold preparation serializes concurrent callers, clears a dead lock and reuses verified cache', async t => {
@@ -141,5 +143,8 @@ test('formal staging carries accepted engine bytes and fixed-version no-Git conn
   const pkg = JSON.parse(await readFile(join(staged.runtime, 'package.json')));
   assert.deepEqual(pkg.os, ['darwin', 'win32']); assert.equal(pkg.private, false);
   assert.deepEqual(pkg.bundleDependencies, ['tar', 'undici']);
+  const readme = await readFile(join(staged.runtime, 'README.md'), 'utf8');
+  assert.ok(readme.includes(staged.config.version)); assert.ok(!readme.includes('{{'));
+  assert.ok(!readme.includes('validation.json'));
   assert.match(await readFile(join(staged.connector, 'skills/document-redaction/SKILL.md'), 'utf8'), new RegExp(staged.config.version.replaceAll('.', '\\.')));
 });
