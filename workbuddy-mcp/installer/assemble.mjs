@@ -9,24 +9,24 @@ export async function stage({runtime,output}){
  const product=JSON.parse(await readFile(join(HERE,'product.json'),'utf8'));
  if(sha(await readFile(runtime))!==product.runtimeSha256)throw Error('FROZEN_RUNTIME_CHANGED');
  await mkdir(output,{recursive:false});
- for(const name of ['product.json','install.mjs','开始使用.md'])await copyFile(join(HERE,name),join(output,name));
+ for(const [source,name]of [['product.json','product.json'],['install.mjs','install.mjs'],['开始使用.md','README.md']])await copyFile(join(HERE,source),join(output,name));
  await copyFile(runtime,join(output,product.runtimeArchive));
  const values={NODE_VERSION:product.nodeVersion,NODE_ARM_SHA:product.node['darwin-arm64'],NODE_X64_SHA:product.node['darwin-x64'],NODE_WIN_SHA:product.node['win-x64']};
- for(const [template,name]of [['install-macos.template.sh','安装文书脱敏工作台.command'],['install-windows.template.cmd','安装文书脱敏工作台.cmd']]){
+ for(const [template,name]of [['install-macos.template.sh','Install-Mac.command'],['install-windows.template.cmd','Install-Windows.cmd']]){
   let body=await readFile(join(HERE,template),'utf8');
   for(const [key,value]of Object.entries(values)){if(!/^[\w.-]+$/.test(value))throw Error('INVALID_PIN');body=body.replaceAll('__'+key+'__',value);}
   if(/__[A-Z_]+__/.test(body))throw Error('UNRESOLVED_PIN');
   if(name.endsWith('.cmd'))body=body.replace(/\r?\n/g,'\r\n');
   await writeFile(join(output,name),body,{mode:0o755});
  }
- const files={};for(const name of (await readdir(output)).sort())files[name]=sha(await readFile(join(output,name)));
+ const files={};for(const name of (await readdir(output)).sort()){if(!/^[\x20-\x7e]+$/.test(name))throw Error('INSTALLER_FILENAME_MUST_BE_ASCII');files[name]=sha(await readFile(join(output,name)));}
  await writeFile(join(output,'MANIFEST.json'),JSON.stringify({name:product.name,version:product.installerVersion,runtimeSha256:product.runtimeSha256,files},null,2)+'\n');
  return product;
 }
 export async function assemble({runtime,output}){
- const root=join(output,'WorkBuddy-文书脱敏工作台-双击安装');await mkdir(output,{recursive:false});
+ const root=join(output,'WorkBuddy-Document-Redactor');await mkdir(output,{recursive:false});
  const p=await stage({runtime,output:root}),archive=join(output,'WorkBuddy-文书脱敏工作台-'+p.installerVersion+'.tar.gz');
- const r=spawnSync('tar',['-czf',archive,'-C',output,'WorkBuddy-文书脱敏工作台-双击安装'],{encoding:'utf8'});if(r.status!==0)throw Error('ASSEMBLY_FAILED');
+ const r=spawnSync('tar',['-czf',archive,'-C',output,'WorkBuddy-Document-Redactor'],{encoding:'utf8'});if(r.status!==0)throw Error('ASSEMBLY_FAILED');
  const digest=sha(await readFile(archive));await writeFile(join(output,'SHA256SUMS.txt'),digest+'  '+archive.split(/[\\/]/).pop()+'\n');
  return {root,archive,sha256:digest,runtimeRepacked:false,runtimeSha256:p.runtimeSha256};
 }

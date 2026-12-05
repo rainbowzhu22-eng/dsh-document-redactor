@@ -1,5 +1,5 @@
 // Native bootstrap verification, not a replacement for a real WorkBuddy GUI journey.
-import {readFile,writeFile,mkdir,mkdtemp,realpath,copyFile} from 'node:fs/promises';
+import {readFile,writeFile,mkdir,mkdtemp,realpath,copyFile,readdir,access} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
 import {tmpdir} from 'node:os';
 import {spawn,spawnSync} from 'node:child_process';
@@ -15,13 +15,13 @@ const tar=process.platform==='win32'?join(process.env.SystemRoot||'C:\\Windows',
 const harnessArchive=join(temp,'installer.tgz');await copyFile(archive,harnessArchive);
 const extracted=spawnSync(tar,['-xzf','installer.tgz','-C','package'],{cwd:temp,encoding:'utf8',windowsHide:true});
 assert.equal(extracted.status,0,extracted.stderr||extracted.error?.message);
-const kit=join(unpack,'WorkBuddy-文书脱敏工作台-双击安装');
+const kit=join(unpack,'WorkBuddy-Document-Redactor');
 const windows=process.platform==='win32';
 const env={...process.env,WORKBUDDY_REDACTOR_INSTALL_BASE:base,WORKBUDDY_CONFIG_DIR:profile,WORKBUDDY_REDACTOR_FORCE_MANAGED:'1',WORKBUDDY_REDACTOR_NONINTERACTIVE:'1'};
 for(const key of ['DSH_REDACTOR_PYTHON','PYTHONHOME','PYTHONPATH','VIRTUAL_ENV'])delete env[key];
-const entry=join(kit,windows?'安装文书脱敏工作台.cmd':'安装文书脱敏工作台.command');
+const entry=join(kit,windows?'Install-Windows.cmd':'Install-Mac.command');
 const command=windows?process.env.ComSpec||'cmd.exe':'/bin/sh';
-const args=windows?['/d','/c','安装文书脱敏工作台.cmd']:[entry];
+const args=windows?['/d','/c','Install-Windows.cmd']:[entry];
 const report={platform:process.platform,arch:process.arch,installerArchiveSha256:createHash('sha256').update(await readFile(archive)).digest('hex'),realWorkBuddyUi:false,modelCalls:0};
 let child,ownerPid;
 async function bootstrap(){
@@ -37,6 +37,9 @@ async function stop(){
  }
 }
 try{
+ report.extractedRoots=await readdir(unpack);
+ assert.ok(report.extractedRoots.includes('WorkBuddy-Document-Redactor'),'INSTALLER_ROOT_MISSING: '+JSON.stringify(report.extractedRoots));
+ await access(entry);await access(command);report.entryPresent=true;report.commandPresent=true;
  const start=Date.now();await bootstrap();report.coldSeconds=+( (Date.now()-start)/1000).toFixed(2);
  const config=JSON.parse(await readFile(join(profile,'mcp.json'),'utf8')),service=config.mcpServers['document-redactor'];
  assert.equal(config.mcpServers.keep.command,'example-only');assert.ok((await realpath(service.command)).startsWith(await realpath(join(base,'runtimes'))));assert.equal(spawnSync(service.command,['--version'],{encoding:'utf8',windowsHide:true}).stdout.trim(),'v24.23.0');

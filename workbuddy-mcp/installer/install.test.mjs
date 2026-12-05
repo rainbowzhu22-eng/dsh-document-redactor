@@ -13,8 +13,8 @@ test.after(async()=>{await rm(root,{recursive:true,force:true});});
 async function fixture(){const base=await mkdtemp(join(root,'case-'));return {base,source:kit,configPath:join(base,'profile','mcp.json'),prepare:false};}
 test('one-click entries preserve pins and frozen package, with no policy or global runtime changes',async()=>{
  const p=await verifyKit(kit);assert.equal(p.runtimeVersion,'0.5.0-beta.2');
- const mac=join(kit,'安装文书脱敏工作台.command');assert.equal(spawnSync('/bin/sh',['-n',mac]).status,0);
- const cmd=await readFile(join(kit,'安装文书脱敏工作台.cmd'),'utf8');assert.ok(cmd.includes(p.node['win-x64']));assert.ok(!/ExecutionPolicy|Set-ExecutionPolicy|npm install|setx /i.test(cmd));
+ const mac=join(kit,'Install-Mac.command');assert.equal(spawnSync('/bin/sh',['-n',mac]).status,0);
+ const cmd=await readFile(join(kit,'Install-Windows.cmd'),'utf8');assert.ok(cmd.includes(p.node['win-x64']));assert.ok(!/ExecutionPolicy|Set-ExecutionPolicy|npm install|setx /i.test(cmd));
  const sh=await readFile(mac,'utf8');assert.ok(sh.includes(p.node['darwin-arm64']));assert.ok(sh.includes(p.node['darwin-x64']));
 });
 test('fresh automatic registration preserves unrelated connector and user preferences',async()=>{

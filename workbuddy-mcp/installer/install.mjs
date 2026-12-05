@@ -24,7 +24,7 @@ export async function verifyKit(source=HERE){
   await regular(join(source,name));if(sha(await readFile(join(source,name)))!==h)throw Error('安装文件校验失败');
  }
  if(manifest.files[product.runtimeArchive]!==product.runtimeSha256||sha(await readFile(join(source,product.runtimeArchive)))!==product.runtimeSha256)throw Error('运行包来源不一致');
- for(const name of ['install.mjs','product.json','安装文书脱敏工作台.command','安装文书脱敏工作台.cmd'])if(!manifest.files[name])throw Error('安装清单缺少必要入口');
+ for(const name of ['install.mjs','product.json','Install-Mac.command','Install-Windows.cmd'])if(!manifest.files[name])throw Error('安装清单缺少必要入口');
  return product;
 }
 async function tree(root,prefix=''){
