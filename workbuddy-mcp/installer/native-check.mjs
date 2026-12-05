@@ -1,5 +1,5 @@
 // Native bootstrap verification, not a replacement for a real WorkBuddy GUI journey.
-import {readFile,writeFile,mkdir,mkdtemp,realpath} from 'node:fs/promises';
+import {readFile,writeFile,mkdir,mkdtemp,realpath,copyFile} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
 import {tmpdir} from 'node:os';
 import {spawn,spawnSync} from 'node:child_process';
@@ -11,7 +11,9 @@ const temp=await mkdtemp(join(tmpdir(),'workbuddy-one-click-')),base=join(temp,'
 await mkdir(profile);await writeFile(join(profile,'mcp.json'),JSON.stringify({mcpServers:{keep:{command:'example-only',args:[]}}}));
 const unpack=join(temp,'package');await mkdir(unpack);
 const tar=process.platform==='win32'?join(process.env.SystemRoot||'C:\\Windows','System32','tar.exe'):'/usr/bin/tar';
-const extracted=spawnSync(tar,['-xzf',archive,'-C',unpack],{encoding:'utf8',windowsHide:true});
+// Copy only for the harness's tar argv; keep and verify the exact artifact bytes.
+const harnessArchive=join(temp,'installer.tgz');await copyFile(archive,harnessArchive);
+const extracted=spawnSync(tar,['-xzf','installer.tgz','-C','package'],{cwd:temp,encoding:'utf8',windowsHide:true});
 assert.equal(extracted.status,0,extracted.stderr||extracted.error?.message);
 const kit=join(unpack,'WorkBuddy-文书脱敏工作台-双击安装');
 const windows=process.platform==='win32';

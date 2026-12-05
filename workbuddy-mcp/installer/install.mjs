@@ -1,4 +1,4 @@
-import {readFile,writeFile,mkdir,lstat,rename,rm,readdir,chmod} from 'node:fs/promises';
+import {readFile,writeFile,mkdir,lstat,rename,rm,readdir,chmod,copyFile} from 'node:fs/promises';
 import {existsSync} from 'node:fs';
 import {join,resolve,dirname,isAbsolute} from 'node:path';
 import {homedir} from 'node:os';
@@ -68,9 +68,15 @@ export async function install({source=HERE,base=defaultBase(),configPath=default
  else{
   const stage=join(base,'.install-'+randomUUID());await mkdir(stage,{mode:0o700});
   try{
-   const archive=join(source,product.runtimeArchive),listing=spawnSync(TAR,['-tzf',archive],{encoding:'utf8',maxBuffer:2*1024*1024,windowsHide:true});
+   // Windows tar can misencode non-ASCII argv. Node handles the source path;
+   // run tar with ASCII relative paths inside the private staging directory.
+   const windows=process.platform==='win32';
+   const archive=windows?'runtime.tgz':join(source,product.runtimeArchive);
+   if(windows)await copyFile(join(source,product.runtimeArchive),join(stage,archive));
+   const tarOptions={encoding:'utf8',windowsHide:true,...(windows?{cwd:stage}:{})};
+   const listing=spawnSync(TAR,['-tzf',archive],{...tarOptions,maxBuffer:2*1024*1024});
    if(listing.status!==0||listing.stdout.trim().split(/\r?\n/).some(n=>!n.startsWith('package/')||!pathSafe(n.replace(/\/$/,''))))throw Error('运行包目录无效');
-   const r=spawnSync(TAR,['-xzf',archive,'-C',stage],{encoding:'utf8',maxBuffer:65536,windowsHide:true});if(r.status!==0)throw Error('运行包解包失败');
+   const r=spawnSync(TAR,['-xzf',archive,'-C',windows?'.':stage],{...tarOptions,maxBuffer:65536});if(r.status!==0)throw Error('运行包解包失败');
    const unpacked=join(stage,'package'),pkg=await json(join(unpacked,'package.json'));
    if(pkg.name!=='xingchen-workbuddy-document-redactor'||pkg.version!==product.runtimeVersion)throw Error('运行包版本不一致');
    // Permissions only: preserve every byte of the accepted runtime package.

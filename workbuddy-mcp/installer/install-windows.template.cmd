@@ -22,16 +22,18 @@ if exist "%REDACTOR_NODE%" (
 )
 set "REDACTOR_STAGE=%WORKBUDDY_REDACTOR_INSTALL_BASE%\runtimes\.node-%RANDOM%-%RANDOM%"
 mkdir "%REDACTOR_STAGE%" || goto failed
+pushd "%REDACTOR_STAGE%" || goto failed
 echo 首次安装：正在自动准备运行环境，请稍候…
-curl.exe --fail --location --retry 1 --connect-timeout 20 --max-time 600 --output "%REDACTOR_STAGE%\node.zip" "https://nodejs.org/dist/v__NODE_VERSION__/node-v__NODE_VERSION__-win-x64.zip" || goto cleanupfailed
-certutil.exe -hashfile "%REDACTOR_STAGE%\node.zip" SHA256 | findstr.exe /i /x /c:"__NODE_WIN_SHA__" >nul
+curl.exe --fail --location --retry 1 --connect-timeout 20 --max-time 600 --output node.zip "https://nodejs.org/dist/v__NODE_VERSION__/node-v__NODE_VERSION__-win-x64.zip" || goto cleanupfailed
+certutil.exe -hashfile node.zip SHA256 | findstr.exe /i /x /c:"__NODE_WIN_SHA__" >nul
 if errorlevel 1 (
  echo 运行环境校验失败。
  goto cleanupfailed
 )
-"%SystemRoot%\System32\tar.exe" -xf "%REDACTOR_STAGE%\node.zip" -C "%REDACTOR_STAGE%" || goto cleanupfailed
+"%SystemRoot%\System32\tar.exe" -xf node.zip || goto cleanupfailed
 if exist "%REDACTOR_NODE_HOME%" goto cleanupfailed
-move "%REDACTOR_STAGE%\node-v__NODE_VERSION__-win-x64" "%REDACTOR_NODE_HOME%" >nul || goto cleanupfailed
+move "node-v__NODE_VERSION__-win-x64" "%REDACTOR_NODE_HOME%" >nul || goto cleanupfailed
+popd
 rmdir /s /q "%REDACTOR_STAGE%"
 :run
 "%REDACTOR_NODE%" "%~dp0install.mjs" --base "%WORKBUDDY_REDACTOR_INSTALL_BASE%" %*
@@ -39,6 +41,7 @@ if errorlevel 1 goto failed
 if not "%WORKBUDDY_REDACTOR_NONINTERACTIVE%"=="1" pause
 exit /b 0
 :cleanupfailed
+popd
 if defined REDACTOR_STAGE rmdir /s /q "%REDACTOR_STAGE%"
 :failed
 echo 安装尚未完成，请检查网络后再次双击安装；已准备的环境会保留。
