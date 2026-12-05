@@ -1,5 +1,5 @@
 // Native bootstrap verification, not a replacement for a real WorkBuddy GUI journey.
-import {readFile,writeFile,mkdir,mkdtemp} from 'node:fs/promises';
+import {readFile,writeFile,mkdir,mkdtemp,realpath} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
 import {tmpdir} from 'node:os';
 import {spawn,spawnSync} from 'node:child_process';
@@ -10,14 +10,16 @@ const archive=resolve(process.argv[2]),out=resolve(process.argv[3]);await mkdir(
 const temp=await mkdtemp(join(tmpdir(),'workbuddy-one-click-')),base=join(temp,'安装目录'),profile=join(temp,'profile');
 await mkdir(profile);await writeFile(join(profile,'mcp.json'),JSON.stringify({mcpServers:{keep:{command:'example-only',args:[]}}}));
 const unpack=join(temp,'package');await mkdir(unpack);
-assert.equal(spawnSync('tar',['-xzf',archive,'-C',unpack],{encoding:'utf8',windowsHide:true}).status,0);
+const tar=process.platform==='win32'?join(process.env.SystemRoot||'C:\\Windows','System32','tar.exe'):'/usr/bin/tar';
+const extracted=spawnSync(tar,['-xzf',archive,'-C',unpack],{encoding:'utf8',windowsHide:true});
+assert.equal(extracted.status,0,extracted.stderr||extracted.error?.message);
 const kit=join(unpack,'WorkBuddy-文书脱敏工作台-双击安装');
 const windows=process.platform==='win32';
 const env={...process.env,WORKBUDDY_REDACTOR_INSTALL_BASE:base,WORKBUDDY_CONFIG_DIR:profile,WORKBUDDY_REDACTOR_FORCE_MANAGED:'1',WORKBUDDY_REDACTOR_NONINTERACTIVE:'1'};
 for(const key of ['DSH_REDACTOR_PYTHON','PYTHONHOME','PYTHONPATH','VIRTUAL_ENV'])delete env[key];
 const entry=join(kit,windows?'安装文书脱敏工作台.cmd':'安装文书脱敏工作台.command');
 const command=windows?process.env.ComSpec||'cmd.exe':'/bin/sh';
-const args=windows?['/d','/c',entry]:[entry];
+const args=windows?['/d','/c','安装文书脱敏工作台.cmd']:[entry];
 const report={platform:process.platform,arch:process.arch,installerArchiveSha256:createHash('sha256').update(await readFile(archive)).digest('hex'),realWorkBuddyUi:false,modelCalls:0};
 let child,ownerPid;
 async function bootstrap(){
@@ -35,7 +37,7 @@ async function stop(){
 try{
  const start=Date.now();await bootstrap();report.coldSeconds=+( (Date.now()-start)/1000).toFixed(2);
  const config=JSON.parse(await readFile(join(profile,'mcp.json'),'utf8')),service=config.mcpServers['document-redactor'];
- assert.equal(config.mcpServers.keep.command,'example-only');assert.ok(service.command.startsWith(join(base,'runtimes')));assert.equal(spawnSync(service.command,['--version'],{encoding:'utf8',windowsHide:true}).stdout.trim(),'v24.23.0');
+ assert.equal(config.mcpServers.keep.command,'example-only');assert.ok((await realpath(service.command)).startsWith(await realpath(join(base,'runtimes'))));assert.equal(spawnSync(service.command,['--version'],{encoding:'utf8',windowsHide:true}).stdout.trim(),'v24.23.0');
  const receipt=JSON.parse(await readFile(join(base,'.one-click-installation.json'),'utf8'));assert.equal(receipt.prepared,true);assert.equal(receipt.runtimeVersion,'0.5.0-beta.2');
  const before=await readFile(join(profile,'mcp.json'),'utf8');await writeFile(join(base,'data','preserve.txt'),'existing project');
  const again=Date.now();await bootstrap();report.repeatSeconds=+((Date.now()-again)/1000).toFixed(2);assert.equal(await readFile(join(profile,'mcp.json'),'utf8'),before);assert.equal(await readFile(join(base,'data','preserve.txt'),'utf8'),'existing project');

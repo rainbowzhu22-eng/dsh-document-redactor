@@ -3,7 +3,7 @@ set -eu
 cd "$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
 base=${WORKBUDDY_REDACTOR_INSTALL_BASE:-"$HOME/Library/Application Support/WorkBuddy Document Redactor Beta"}
 node_bin=''
-fail(){ echo "安装尚未完成：$*。请检查网络后再次双击；已有下载会保留。"; exit 1; }
+fail(){ echo "安装尚未完成：$*。请检查网络后再次双击；已准备的环境会保留。"; exit 1; }
 compatible(){ "$1" -e 'let v=process.versions.node.split(".").map(Number);process.exit(v[0]>22||v[0]===22&&v[1]>=19?0:1)' >/dev/null 2>&1; }
 if [ "${WORKBUDDY_REDACTOR_FORCE_MANAGED:-0}" != 1 ]; then
  for candidate in "$(command -v node 2>/dev/null || true)" /usr/local/bin/node /opt/homebrew/bin/node; do

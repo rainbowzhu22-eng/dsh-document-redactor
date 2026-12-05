@@ -8,6 +8,7 @@ import {spawn,spawnSync} from 'node:child_process';
 import {isDeepStrictEqual} from 'node:util';
 const HERE=dirname(fileURLToPath(import.meta.url));
 const OWNER='workbuddy-document-redactor-one-click';
+const TAR=process.platform==='win32'?join(process.env.SystemRoot||'C:\\Windows','System32','tar.exe'):'/usr/bin/tar';
 const sha=b=>createHash('sha256').update(b).digest('hex');
 const json=async p=>JSON.parse(await readFile(p,'utf8'));
 const regular=async p=>{const s=await lstat(p);if(!s.isFile()||s.isSymbolicLink())throw Error('不支持链接或特殊文件');};
@@ -67,9 +68,9 @@ export async function install({source=HERE,base=defaultBase(),configPath=default
  else{
   const stage=join(base,'.install-'+randomUUID());await mkdir(stage,{mode:0o700});
   try{
-   const archive=join(source,product.runtimeArchive),listing=spawnSync('tar',['-tzf',archive],{encoding:'utf8',maxBuffer:2*1024*1024,windowsHide:true});
+   const archive=join(source,product.runtimeArchive),listing=spawnSync(TAR,['-tzf',archive],{encoding:'utf8',maxBuffer:2*1024*1024,windowsHide:true});
    if(listing.status!==0||listing.stdout.trim().split(/\r?\n/).some(n=>!n.startsWith('package/')||!pathSafe(n.replace(/\/$/,''))))throw Error('运行包目录无效');
-   const r=spawnSync('tar',['-xzf',archive,'-C',stage],{encoding:'utf8',maxBuffer:65536,windowsHide:true});if(r.status!==0)throw Error('运行包解包失败');
+   const r=spawnSync(TAR,['-xzf',archive,'-C',stage],{encoding:'utf8',maxBuffer:65536,windowsHide:true});if(r.status!==0)throw Error('运行包解包失败');
    const unpacked=join(stage,'package'),pkg=await json(join(unpacked,'package.json'));
    if(pkg.name!=='xingchen-workbuddy-document-redactor'||pkg.version!==product.runtimeVersion)throw Error('运行包版本不一致');
    // Permissions only: preserve every byte of the accepted runtime package.

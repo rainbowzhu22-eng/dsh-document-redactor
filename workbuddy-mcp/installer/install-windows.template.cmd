@@ -29,7 +29,7 @@ if errorlevel 1 (
  echo 运行环境校验失败。
  goto cleanupfailed
 )
-tar.exe -xf "%REDACTOR_STAGE%\node.zip" -C "%REDACTOR_STAGE%" || goto cleanupfailed
+"%SystemRoot%\System32\tar.exe" -xf "%REDACTOR_STAGE%\node.zip" -C "%REDACTOR_STAGE%" || goto cleanupfailed
 if exist "%REDACTOR_NODE_HOME%" goto cleanupfailed
 move "%REDACTOR_STAGE%\node-v__NODE_VERSION__-win-x64" "%REDACTOR_NODE_HOME%" >nul || goto cleanupfailed
 rmdir /s /q "%REDACTOR_STAGE%"
