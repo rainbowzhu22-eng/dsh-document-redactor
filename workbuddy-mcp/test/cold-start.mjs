@@ -6,6 +6,8 @@ import { spawn, spawnSync } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
+import { CONNECT_TIMEOUT_MS } from '../marketplace/prepare.mjs';
+import { captureDiagnostics } from './setup-diagnostics.mjs';
 
 const archive = resolve(process.argv[2]);
 const output = resolve(process.argv[3]); await mkdir(output, { recursive: true });
@@ -56,7 +58,7 @@ async function start() {
   child.once('exit', code => { for (const p of pending.values()) p.reject(Error('MCP_EXIT_' + code)); });
   client = (method, params = {}) => new Promise((accept, reject) => {
     const requestId = ++id;
-    const timer = setTimeout(() => reject(Error('MCP_TIMEOUT_' + method)), 30000);
+    const timer = setTimeout(() => reject(Error('MCP_TIMEOUT_' + method)), CONNECT_TIMEOUT_MS);
     pending.set(requestId, { accept: value => { clearTimeout(timer); value.error ? reject(Error('MCP_PROTOCOL_FAILED')) : accept(value.result); }, reject: error => { clearTimeout(timer); reject(error); } });
     child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: requestId, method, params }) + '\n');
   });
@@ -109,6 +111,7 @@ try {
   report.pass = true;
 } catch (error) {
   report.pass = false; report.error = /^[A-Z_]+$/.test(error.message) ? error.message : error.name;
+  await captureDiagnostics(output, home, stderr, error);
   throw error;
 } finally {
   await stop();

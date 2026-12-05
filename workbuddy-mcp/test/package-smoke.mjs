@@ -3,6 +3,8 @@ import { tmpdir } from 'node:os';
 import { join, dirname, resolve } from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { VERSION } from '../version.mjs';
+import { CONNECT_TIMEOUT_MS } from '../marketplace/prepare.mjs';
+import { captureDiagnostics } from './setup-diagnostics.mjs';
 import { createInterface } from 'node:readline';
 import assert from 'node:assert/strict';
 
@@ -20,18 +22,19 @@ const env = { ...process.env, PATH: windows ? bin + ';' + join(process.env.Syste
 for (const key of ['DSH_HOME', 'DSH_REDACTOR_PYTHON', 'PYTHONPATH', 'PYTHONHOME', 'VIRTUAL_ENV']) delete env[key];
 for (const command of ['git', 'python', 'python3']) assert.equal(spawnSync(command, ['--version'], { env }).error?.code, 'ENOENT', command + ' unexpectedly available');
 let daemon, child;
+let errors = '';
 try {
   // npm installs the final TGZ and its bundled dependencies offline. PATH has no Git or Python.
   child = spawn(process.execPath, [npmCli, 'exec', '--yes', '--offline', '--package', archive, '--', 'workbuddy-document-redactor'],
     { env, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
-  let errors = ''; child.stderr.on('data', c => { if (errors.length < 2000) errors += c; });
+  child.stderr.on('data', c => { if (errors.length < 8000) errors += c; });
   const pending = new Map(); let next = 0;
   child.once('exit', code => { for (const value of pending.values()) value.reject(Error('MCP_EXIT_' + code + ': ' + errors)); });
   const lines = createInterface({ input: child.stdout });
   lines.on('line', line => { const msg = JSON.parse(line); pending.get(msg.id)?.accept(msg); pending.delete(msg.id); });
   const call = (method, params = {}) => new Promise((accept, reject) => {
     const id = ++next;
-    const timer = setTimeout(() => reject(Error('MCP_TIMEOUT: ' + method)), 20000);
+    const timer = setTimeout(() => reject(Error('MCP_TIMEOUT: ' + method)), CONNECT_TIMEOUT_MS);
     pending.set(id, { accept: value => { clearTimeout(timer); value.error ? reject(Error(JSON.stringify(value.error))) : accept(value.result); }, reject: error => { clearTimeout(timer); reject(error); } });
     child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n');
   });
@@ -51,6 +54,9 @@ try {
   const code = await new Promise(resolve => child.once('exit', resolve)); assert.equal(code, 0, errors);
   console.log(JSON.stringify({ pass: true, install: 'npm exec --offline final TGZ', gitOnPath: false,
     pythonOnPath: false, tools: 5, surface: 'panel', setupDownloaded: false }));
+} catch (error) {
+  if (process.argv[3]) await captureDiagnostics(resolve(process.argv[3]), home, errors, error);
+  throw error;
 } finally {
   child?.stdin.end();
   if (child && child.exitCode === null) child.kill();

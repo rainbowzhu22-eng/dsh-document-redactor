@@ -26,16 +26,58 @@
     "firstTgzCurrent": false,
     "reason": "Owner-version upgrade fix added afterwards; final CI build must include it"
   },
-  "coldNative": "awaiting approval",
-  "windowsNative": "awaiting approval",
-  "macosIntelNative": "awaiting approval",
+  "coldNative": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "archiveSha256": "7268c9c6ac2251624b7a3152f202a07c5884696c0e0283bca55e64a9c2c67554",
+    "gitOnPath": false,
+    "pythonOnPath": false,
+    "modelCalls": 0,
+    "realWorkBuddyUi": false,
+    "coldStartSeconds": 37,
+    "docx": {
+      "pass": true,
+      "applied": 2,
+      "skipped": 0,
+      "originalUnchanged": true,
+      "headingAndTableRetained": true,
+      "nativeSaveMatchesExport": true,
+      "sourceSha256": "d12138cb6a98c801e9d4ff9b37426fbdd3d2449c2e16f940a2da212ed07955e8",
+      "exportSha256": "ff737192eaa1398e2c31b408c6bef3e2ef8ba6c034dd9482869c67e6216a30a5",
+      "sid": "eb39ccb5128c"
+    },
+    "warmStartSeconds": 2,
+    "cachedInterpreterReused": true,
+    "projectSurvivedRestart": true,
+    "pass": true,
+    "ownedProcessesStopped": true
+  },
+  "windowsNative": {
+    "pass": false,
+    "stage": "offline npm installation / MCP initialize",
+    "error": "MCP_TIMEOUT: initialize",
+    "coldPreparationReached": false,
+    "jobId": 145646694620
+  },
+  "macosIntelNative": {
+    "platform": "darwin",
+    "arch": "x64",
+    "archiveSha256": "7268c9c6ac2251624b7a3152f202a07c5884696c0e0283bca55e64a9c2c67554",
+    "gitOnPath": false,
+    "pythonOnPath": false,
+    "modelCalls": 0,
+    "realWorkBuddyUi": false,
+    "pass": false,
+    "error": "ENVIRONMENT_FAILED",
+    "ownedProcessesStopped": true
+  },
   "npmAuthenticated": false,
   "npmPublished": false,
   "marketplacePublished": false,
   "dailyConfigurationModified": false,
   "modelCalls": 0,
   "pendingBatch": {
-    "state": "approved",
+    "state": "executed-failed-on-two-platforms",
     "localMacArmColdStarts": 1,
     "ciRuns": 1,
     "ciJobs": [
@@ -48,13 +90,69 @@
     "authorizationSource": "User AGENTS.md section 3 requires explicit confirmation",
     "approvedOn": "2026-12-05",
     "authorization": "确认，按上述批次验证：本机冷启动1次、CI 1次（3个job），三个平台使用同一最终包，先不发布npm或市场。",
-    "ciRunsStarted": 0,
-    "localMacArmColdStartsStarted": 0,
+    "ciRunsStarted": 1,
+    "localMacArmColdStartsStarted": 1,
     "transport": {
       "connectorRead": "available",
       "connectorCreateTree": "403 Resource not accessible by integration",
-      "fallback": "awaiting explicit authorization for existing local Git/gh credentials",
-      "ciRunsStarted": 0
+      "fallback": "approved existing local Git/gh credentials only",
+      "ciRunsStarted": 0,
+      "authorization": "2026-12-05 用户对切换既有Git/gh通道请求回复：确认",
+      "newLogin": false,
+      "credentialChanges": false,
+      "push": "succeeded using existing Git HTTPS credentials"
     }
+  },
+  "sourceCommit": "c9322aefbe1dcca811855bfa3567bfb2663141e0",
+  "ci": {
+    "runId": 47511199292,
+    "attempt": 1,
+    "url": "https://github.com/rainbowzhu22-eng/dsh-document-redactor/actions/runs/47511199292",
+    "commit": "c9322aefbe1dcca811855bfa3567bfb2663141e0",
+    "package": "success",
+    "windows": "MCP initialize timeout",
+    "macosIntel": "Python ready; dependency preparation failed",
+    "artifactId": 15929381008,
+    "archiveSha256": "7268c9c6ac2251624b7a3152f202a07c5884696c0e0283bca55e64a9c2c67554",
+    "jobs": {
+      "package": {
+        "id": 145646620586,
+        "conclusion": "success"
+      },
+      "windows": {
+        "id": 145646694620,
+        "conclusion": "failure",
+        "stage": "MCP initialize",
+        "error": "MCP_TIMEOUT at test limit 20000ms"
+      },
+      "macosIntel": {
+        "id": 145646694635,
+        "conclusion": "failure",
+        "stage": "dependency preparation",
+        "error": "ENVIRONMENT_FAILED"
+      }
+    }
+  },
+  "diagnosticPreparation": {
+    "runtimePackageChanged": false,
+    "targetArchiveSha256": "7268c9c6ac2251624b7a3152f202a07c5884696c0e0283bca55e64a9c2c67554",
+    "changes": [
+      "Test connection timeout now reads the existing 120000ms connector setting",
+      "Bounded redacted environment/stderr diagnostics retained on failure"
+    ],
+    "testsPassed": 2,
+    "affectedRetentionRecheckPassed": 1,
+    "additionalCiRunsStarted": 0,
+    "proposedCiRuns": 1,
+    "proposedJobs": [
+      "Windows-x64",
+      "macOS-Intel"
+    ],
+    "rebuilds": 0,
+    "additionalLocalColdStarts": 0,
+    "state": "approved",
+    "authorization": "确认，追加1次诊断CI，只跑Windows和Intel Mac两个job，复用原包，不重打包、不重跑ARM，也不发布npm或市场。",
+    "approvedOn": "2026-12-05",
+    "ciRunsStarted": 0
   }
 }

@@ -6,6 +6,7 @@ import { execFileSync } from 'node:child_process';
 
 const adapter = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const repository = dirname(adapter);
+export const CONNECT_TIMEOUT_MS = 120000;
 const productFiles = ['paths.mjs', 'engine.mjs', 'workbench-mcp.mjs', 'widget-resource.mjs',
   'owner-client.mjs', 'run_local.mjs', 'workbench-server.mjs', 'platform-open.mjs',
   'runtime-adapter.mjs', 'rules-workbuddy.mjs', 'rules-broker.mjs', 'native-export.mjs',
@@ -68,7 +69,7 @@ export async function stageRuntime(output) {
   const mcp = { mcpServers: { 'document-redactor': {
     type: 'stdio', command: 'npx', args: ['--yes', `${config.name}@${config.version}`],
     runtime: { type: 'node', version: config.engines.node },
-    npmRegistries: ['https://registry.npmjs.org'], timeout: 120000,
+    npmRegistries: ['https://registry.npmjs.org'], timeout: CONNECT_TIMEOUT_MS,
   } } };
   await writeFile(join(connector, 'mcp.json'), JSON.stringify(mcp, null, 2) + '\n');
   return { config, baseline, runtime, connector, sourceHashes };

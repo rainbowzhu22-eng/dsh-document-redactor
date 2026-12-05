@@ -1,0 +1,48 @@
+name: WorkBuddy failed-platform diagnostics
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/workbuddy-setup-diagnostics]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.14.1'
+      - name: Read the already built and ARM-tested artifact target
+        id: target
+        run: >-
+          node -e "const fs=require('fs');const v=JSON.parse(fs.readFileSync('workbuddy-mcp/validation.json'));const p=JSON.parse(fs.readFileSync('workbuddy-mcp/package.json'));fs.appendFileSync(process.env.GITHUB_OUTPUT,'run_id='+v.ci.runId+'\narchive='+p.name+'-'+p.version+'.tgz\n')"
+      - uses: actions/download-artifact@v4
+        with:
+          name: workbuddy-runtime
+          path: candidate
+          run-id: ${{ steps.target.outputs.run_id }}
+          github-token: ${{ github.token }}
+      - name: Verify the exact same TGZ
+        run: >-
+          node -e "const fs=require('fs');const crypto=require('crypto');const assert=require('assert');const v=JSON.parse(fs.readFileSync('workbuddy-mcp/validation.json'));const p=JSON.parse(fs.readFileSync('workbuddy-mcp/package.json'));assert.equal(crypto.createHash('sha256').update(fs.readFileSync('candidate/'+p.name+'-'+p.version+'.tgz')).digest('hex'),v.ci.archiveSha256)"
+      - name: Offline install using the declared 120-second connection timeout
+        run: node workbuddy-mcp/test/package-smoke.mjs candidate/${{ steps.target.outputs.archive }} diagnostics/offline
+      - name: Cold preparation, synthetic DOCX and restart reuse
+        run: node workbuddy-mcp/test/cold-start.mjs candidate/${{ steps.target.outputs.archive }} acceptance
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: workbuddy-diagnostic-${{ matrix.os }}
+          path: |
+            diagnostics/offline/diagnostics.json
+            acceptance/diagnostics.json
+            acceptance/result.json
+            acceptance/source.docx
+            acceptance/export.docx
