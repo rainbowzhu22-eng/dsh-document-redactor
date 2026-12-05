@@ -1,0 +1,51 @@
+// Native bootstrap verification, not a replacement for a real WorkBuddy GUI journey.
+import {readFile,writeFile,mkdir,mkdtemp} from 'node:fs/promises';
+import {join,resolve} from 'node:path';
+import {tmpdir} from 'node:os';
+import {spawn,spawnSync} from 'node:child_process';
+import {createInterface} from 'node:readline';
+import {createHash} from 'node:crypto';
+import assert from 'node:assert/strict';
+const archive=resolve(process.argv[2]),out=resolve(process.argv[3]);await mkdir(out,{recursive:true});
+const temp=await mkdtemp(join(tmpdir(),'workbuddy-one-click-')),base=join(temp,'安装目录'),profile=join(temp,'profile');
+await mkdir(profile);await writeFile(join(profile,'mcp.json'),JSON.stringify({mcpServers:{keep:{command:'example-only',args:[]}}}));
+const unpack=join(temp,'package');await mkdir(unpack);
+assert.equal(spawnSync('tar',['-xzf',archive,'-C',unpack],{encoding:'utf8',windowsHide:true}).status,0);
+const kit=join(unpack,'WorkBuddy-文书脱敏工作台-双击安装');
+const windows=process.platform==='win32';
+const env={...process.env,WORKBUDDY_REDACTOR_INSTALL_BASE:base,WORKBUDDY_CONFIG_DIR:profile,WORKBUDDY_REDACTOR_FORCE_MANAGED:'1',WORKBUDDY_REDACTOR_NONINTERACTIVE:'1'};
+for(const key of ['DSH_REDACTOR_PYTHON','PYTHONHOME','PYTHONPATH','VIRTUAL_ENV'])delete env[key];
+const entry=join(kit,windows?'安装文书脱敏工作台.cmd':'安装文书脱敏工作台.command');
+const command=windows?process.env.ComSpec||'cmd.exe':'/bin/sh';
+const args=windows?['/d','/c',entry]:[entry];
+const report={platform:process.platform,arch:process.arch,installerArchiveSha256:createHash('sha256').update(await readFile(archive)).digest('hex'),realWorkBuddyUi:false,modelCalls:0};
+let child,ownerPid;
+async function bootstrap(){
+ await new Promise((ok,bad)=>{const p=spawn(command,args,{cwd:kit,env,stdio:['ignore','pipe','pipe'],windowsHide:true});let tail='';for(const stream of [p.stdout,p.stderr])stream.on('data',b=>{tail=(tail+b).slice(-3000);});p.on('error',bad);p.on('exit',code=>code===0?ok():bad(Error('Bootstrap failed: '+tail)));});
+}
+async function stop(){
+ if(child&&child.exitCode===null){child.stdin.end();await Promise.race([new Promise(r=>child.once('exit',r)),new Promise(r=>setTimeout(r,2000))]);if(child.exitCode===null)child.kill();}
+ if(ownerPid){
+  assert.ok(Number.isSafeInteger(ownerPid)&&ownerPid>1);
+  try{process.kill(ownerPid,'SIGTERM');}catch(e){if(e.code!=='ESRCH')throw e;}
+  let stopped=false;for(let i=0;i<40;i++){try{process.kill(ownerPid,0);await new Promise(r=>setTimeout(r,100));}catch(e){if(e.code!=='ESRCH')throw e;stopped=true;break;}}
+  if(!stopped)throw Error('OWNED_DAEMON_STILL_RUNNING');
+ }
+}
+try{
+ const start=Date.now();await bootstrap();report.coldSeconds=+( (Date.now()-start)/1000).toFixed(2);
+ const config=JSON.parse(await readFile(join(profile,'mcp.json'),'utf8')),service=config.mcpServers['document-redactor'];
+ assert.equal(config.mcpServers.keep.command,'example-only');assert.ok(service.command.startsWith(join(base,'runtimes')));assert.equal(spawnSync(service.command,['--version'],{encoding:'utf8',windowsHide:true}).stdout.trim(),'v24.23.0');
+ const receipt=JSON.parse(await readFile(join(base,'.one-click-installation.json'),'utf8'));assert.equal(receipt.prepared,true);assert.equal(receipt.runtimeVersion,'0.5.0-beta.2');
+ const before=await readFile(join(profile,'mcp.json'),'utf8');await writeFile(join(base,'data','preserve.txt'),'existing project');
+ const again=Date.now();await bootstrap();report.repeatSeconds=+((Date.now()-again)/1000).toFixed(2);assert.equal(await readFile(join(profile,'mcp.json'),'utf8'),before);assert.equal(await readFile(join(base,'data','preserve.txt'),'utf8'),'existing project');
+ child=spawn(service.command,service.args,{env:{...env,...service.env,CODEBUDDY_HOST:'workbuddy-desktop'},stdio:['pipe','pipe','pipe'],windowsHide:true});child.stderr.resume();
+ let next=0;const pending=new Map();createInterface({input:child.stdout}).on('line',line=>{const v=JSON.parse(line);pending.get(v.id)?.(v);pending.delete(v.id);});
+ const call=(method,params={})=>new Promise((ok,bad)=>{const id=++next,timer=setTimeout(()=>bad(Error('MCP_TIMEOUT')),20000);pending.set(id,v=>{clearTimeout(timer);v.error?bad(Error('MCP_ERROR')):ok(v.result);});child.stdin.write(JSON.stringify({jsonrpc:'2.0',id,method,params})+'\n');});
+ assert.equal((await call('initialize',{protocolVersion:'2025-11-25',capabilities:{extensions:{'io.modelcontextprotocol/ui':{}}},clientInfo:{name:'one-click-installer-check',version:'1'}})).serverInfo.version,'0.5.0-beta.2');child.stdin.write('{"jsonrpc":"2.0","method":"notifications/initialized"}\n');
+ const tools=await call('tools/list');assert.equal(tools.tools.length,5);assert.equal(tools.tools[0]._meta.workbuddy.ui.launchSurface,'panel');assert.equal((await call('tools/call',{name:'redaction_status',arguments:{}})).isError,undefined);
+ const state=JSON.parse(await readFile(join(base,'data','workbench-state.json'),'utf8'));ownerPid=state.pid;await call('tools/call',{name:'redaction_close',arguments:{}});
+ await stop();ownerPid=null;child=null;
+ report.pass=true;report.managedNode=true;report.automaticPreparation=true;report.configPreserved=true;report.repeatIdempotent=true;report.tools=5;report.nativePanelDeclaration=true;
+}catch(e){report.pass=false;report.error=e.message;process.exitCode=1;}finally{await stop();await writeFile(join(out,'result.json'),JSON.stringify(report,null,2)+'\n');}
+console.log(JSON.stringify(report));
