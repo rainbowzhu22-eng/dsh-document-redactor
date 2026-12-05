@@ -1,0 +1,13 @@
+{
+  "name": "文书脱敏工作台",
+  "name_zh": "文书脱敏工作台",
+  "name_en": "Document Redaction Workbench",
+  "description": "Local document redaction and human review on macOS and Windows; prepares its own processing environment.",
+  "description_zh": "在macOS、Windows本机识别、人工复核并导出脱敏文书，首次打开自动准备处理环境。",
+  "description_en": "Local document redaction and human review on macOS and Windows; prepares its own processing environment.",
+  "source": "xingchen-document-redactor",
+  "type": "mcp",
+  "minWorkbuddyVersion": "5.11.3",
+  "examples_zh": ["打开文书脱敏工具", "查询文书脱敏工作台状态", "按我填写的要求提出规则修改方案，等待我确认"],
+  "examples_en": ["Open the document redaction workbench", "Check the local workbench status", "Propose rule changes and wait for my review"]
+}

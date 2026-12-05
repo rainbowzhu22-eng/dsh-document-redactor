@@ -1,0 +1,60 @@
+{
+  "version": "0.5.0-beta.1",
+  "engine": "1.5.0-dev.7",
+  "engineFilesUnchanged": 48,
+  "baselineCommit": "d2f76b8415d320317b3e24a3efeb166de205cfb2",
+  "unitSetup": {
+    "passed": 9,
+    "failed": 0,
+    "transportAndProbe": "synthetic fixtures, not a native interpreter claim"
+  },
+  "offlinePackageSmoke": {
+    "passed": true,
+    "tools": 5,
+    "gitOnPath": false,
+    "pythonOnPath": false,
+    "firstAttempt": "test PATH omitted system shell; same TGZ passed after harness correction"
+  },
+  "upgradeTargeted": {
+    "passed": 2,
+    "affectedHttpTestPassed": 1
+  },
+  "builds": {
+    "local": 1,
+    "frontend": 0,
+    "firstTgzSha256": "8aae63755bf4bb320de0f8bc71da5b83355f93b955000c783ec2d4f9b5da64bd",
+    "firstTgzCurrent": false,
+    "reason": "Owner-version upgrade fix added afterwards; final CI build must include it"
+  },
+  "coldNative": "awaiting approval",
+  "windowsNative": "awaiting approval",
+  "macosIntelNative": "awaiting approval",
+  "npmAuthenticated": false,
+  "npmPublished": false,
+  "marketplacePublished": false,
+  "dailyConfigurationModified": false,
+  "modelCalls": 0,
+  "pendingBatch": {
+    "state": "approved",
+    "localMacArmColdStarts": 1,
+    "ciRuns": 1,
+    "ciJobs": [
+      "package",
+      "Windows-x64-native",
+      "macOS-Intel-native"
+    ],
+    "models": 0,
+    "npmOrMarketplacePublish": false,
+    "authorizationSource": "User AGENTS.md section 3 requires explicit confirmation",
+    "approvedOn": "2026-12-05",
+    "authorization": "确认，按上述批次验证：本机冷启动1次、CI 1次（3个job），三个平台使用同一最终包，先不发布npm或市场。",
+    "ciRunsStarted": 0,
+    "localMacArmColdStartsStarted": 0,
+    "transport": {
+      "connectorRead": "available",
+      "connectorCreateTree": "403 Resource not accessible by integration",
+      "fallback": "awaiting explicit authorization for existing local Git/gh credentials",
+      "ciRunsStarted": 0
+    }
+  }
+}

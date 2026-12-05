@@ -1,0 +1,54 @@
+name: WorkBuddy no-Git cold setup
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/workbuddy-zero-setup]
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.14.1'
+      - run: npm ci --ignore-scripts --no-audit --no-fund --prefix workbuddy-mcp
+      - run: node workbuddy-mcp/marketplace/prepare.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: workbuddy-runtime
+          path: |
+            workbuddy-mcp/.artifacts/0.5.0-beta.1/*.tgz
+            workbuddy-mcp/.artifacts/0.5.0-beta.1/BUILD.json
+            workbuddy-mcp/.artifacts/0.5.0-beta.1/SHA256SUMS.txt
+  native:
+    needs: package
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.14.1'
+      - uses: actions/download-artifact@v4
+        with:
+          name: workbuddy-runtime
+          path: candidate
+      - name: Offline install without Git or Python
+        run: node workbuddy-mcp/test/package-smoke.mjs candidate/xingchen-workbuddy-document-redactor-0.5.0-beta.1.tgz
+      - name: Cold preparation, synthetic DOCX and restart reuse
+        run: node workbuddy-mcp/test/cold-start.mjs candidate/xingchen-workbuddy-document-redactor-0.5.0-beta.1.tgz acceptance
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: workbuddy-${{ matrix.os }}
+          path: |
+            acceptance/result.json
+            acceptance/source.docx
+            acceptance/export.docx
