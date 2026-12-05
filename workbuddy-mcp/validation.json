@@ -1,188 +1,98 @@
 {
-  "version": "0.5.0-beta.1",
+  "version": "0.5.0-beta.2",
+  "state": "verified-same-package-three-native-platforms",
   "engine": "1.5.0-dev.7",
   "engineFilesUnchanged": 48,
   "baselineCommit": "d2f76b8415d320317b3e24a3efeb166de205cfb2",
-  "unitSetup": {
-    "passed": 9,
-    "failed": 0,
-    "transportAndProbe": "synthetic fixtures, not a native interpreter claim"
+  "runtimeSourceCommit": "1e9a46997a7401fab46badebfc33ec64c717a937",
+  "archive": {
+    "name": "xingchen-workbuddy-document-redactor-0.5.0-beta.2.tgz",
+    "sha256": "a58bcf351ae98accf709f874701f11dd7b23d07145939135c8e013b0c0845af2",
+    "bytes": 1908636
   },
-  "offlinePackageSmoke": {
-    "passed": true,
-    "tools": 5,
-    "gitOnPath": false,
-    "pythonOnPath": false,
-    "firstAttempt": "test PATH omitted system shell; same TGZ passed after harness correction"
-  },
-  "upgradeTargeted": {
-    "passed": 2,
-    "affectedHttpTestPassed": 1
-  },
-  "builds": {
-    "local": 1,
-    "frontend": 0,
-    "firstTgzSha256": "8aae63755bf4bb320de0f8bc71da5b83355f93b955000c783ec2d4f9b5da64bd",
-    "firstTgzCurrent": false,
-    "reason": "Owner-version upgrade fix added afterwards; final CI build must include it"
-  },
-  "coldNative": {
-    "platform": "darwin",
-    "arch": "arm64",
-    "archiveSha256": "7268c9c6ac2251624b7a3152f202a07c5884696c0e0283bca55e64a9c2c67554",
-    "gitOnPath": false,
-    "pythonOnPath": false,
-    "modelCalls": 0,
-    "realWorkBuddyUi": false,
-    "coldStartSeconds": 37,
-    "docx": {
+  "nativeResults": {
+    "macos-arm64": {
+      "platform": "darwin",
+      "arch": "arm64",
+      "archiveSha256": "a58bcf351ae98accf709f874701f11dd7b23d07145939135c8e013b0c0845af2",
+      "gitOnPath": false,
+      "pythonOnPath": false,
+      "modelCalls": 0,
+      "realWorkBuddyUi": false,
+      "coldStartSeconds": 28,
+      "docx": {
+        "pass": true,
+        "applied": 2,
+        "skipped": 0,
+        "originalUnchanged": true,
+        "headingAndTableRetained": true,
+        "nativeSaveMatchesExport": true,
+        "sourceSha256": "d12138cb6a98c801e9d4ff9b37426fbdd3d2449c2e16f940a2da212ed07955e8",
+        "exportSha256": "c2148867676ff6ad13e4e186bb09241ebe1db46cd18d1de252b7e995686d2cb4",
+        "sid": "3f47afe30c1f"
+      },
+      "warmStartSeconds": 2,
+      "cachedInterpreterReused": true,
+      "projectSurvivedRestart": true,
       "pass": true,
-      "applied": 2,
-      "skipped": 0,
-      "originalUnchanged": true,
-      "headingAndTableRetained": true,
-      "nativeSaveMatchesExport": true,
-      "sourceSha256": "d12138cb6a98c801e9d4ff9b37426fbdd3d2449c2e16f940a2da212ed07955e8",
-      "exportSha256": "ff737192eaa1398e2c31b408c6bef3e2ef8ba6c034dd9482869c67e6216a30a5",
-      "sid": "eb39ccb5128c"
+      "ownedProcessesStopped": true
     },
-    "warmStartSeconds": 2,
-    "cachedInterpreterReused": true,
-    "projectSurvivedRestart": true,
-    "pass": true,
-    "ownedProcessesStopped": true
-  },
-  "windowsNative": {
-    "pass": false,
-    "stage": "offline npm installation / MCP initialize",
-    "error": "MCP_TIMEOUT: initialize",
-    "coldPreparationReached": false,
-    "jobId": 145646694620
-  },
-  "macosIntelNative": {
-    "platform": "darwin",
-    "arch": "x64",
-    "archiveSha256": "7268c9c6ac2251624b7a3152f202a07c5884696c0e0283bca55e64a9c2c67554",
-    "gitOnPath": false,
-    "pythonOnPath": false,
-    "modelCalls": 0,
-    "realWorkBuddyUi": false,
-    "pass": false,
-    "error": "ENVIRONMENT_FAILED",
-    "ownedProcessesStopped": true
-  },
-  "npmAuthenticated": false,
-  "npmPublished": false,
-  "marketplacePublished": false,
-  "dailyConfigurationModified": false,
-  "modelCalls": 0,
-  "pendingBatch": {
-    "state": "executed-failed-on-two-platforms",
-    "localMacArmColdStarts": 1,
-    "ciRuns": 1,
-    "ciJobs": [
-      "package",
-      "Windows-x64-native",
-      "macOS-Intel-native"
-    ],
-    "models": 0,
-    "npmOrMarketplacePublish": false,
-    "authorizationSource": "User AGENTS.md section 3 requires explicit confirmation",
-    "approvedOn": "2026-12-05",
-    "authorization": "确认，按上述批次验证：本机冷启动1次、CI 1次（3个job），三个平台使用同一最终包，先不发布npm或市场。",
-    "ciRunsStarted": 1,
-    "localMacArmColdStartsStarted": 1,
-    "transport": {
-      "connectorRead": "available",
-      "connectorCreateTree": "403 Resource not accessible by integration",
-      "fallback": "approved existing local Git/gh credentials only",
-      "ciRunsStarted": 0,
-      "authorization": "2026-12-05 用户对切换既有Git/gh通道请求回复：确认",
-      "newLogin": false,
-      "credentialChanges": false,
-      "push": "succeeded using existing Git HTTPS credentials"
-    }
-  },
-  "sourceCommit": "c9322aefbe1dcca811855bfa3567bfb2663141e0",
-  "ci": {
-    "runId": 47511199292,
-    "attempt": 1,
-    "url": "https://github.com/rainbowzhu22-eng/dsh-document-redactor/actions/runs/47511199292",
-    "commit": "c9322aefbe1dcca811855bfa3567bfb2663141e0",
-    "package": "success",
-    "windows": "MCP initialize timeout",
-    "macosIntel": "Python ready; dependency preparation failed",
-    "artifactId": 15929381008,
-    "archiveSha256": "7268c9c6ac2251624b7a3152f202a07c5884696c0e0283bca55e64a9c2c67554",
-    "jobs": {
-      "package": {
-        "id": 145646620586,
-        "conclusion": "success"
+    "macos-intel": {
+      "platform": "darwin",
+      "arch": "x64",
+      "archiveSha256": "a58bcf351ae98accf709f874701f11dd7b23d07145939135c8e013b0c0845af2",
+      "gitOnPath": false,
+      "pythonOnPath": false,
+      "modelCalls": 0,
+      "realWorkBuddyUi": false,
+      "coldStartSeconds": 47,
+      "docx": {
+        "pass": true,
+        "applied": 2,
+        "skipped": 0,
+        "originalUnchanged": true,
+        "headingAndTableRetained": true,
+        "nativeSaveMatchesExport": true,
+        "sourceSha256": "d12138cb6a98c801e9d4ff9b37426fbdd3d2449c2e16f940a2da212ed07955e8",
+        "exportSha256": "81c57f74456b6e0925e895a7a7f0103485091fb56bb3d689d4015f23ffb59553",
+        "sid": "ba187c594050"
       },
-      "windows": {
-        "id": 145646694620,
-        "conclusion": "failure",
-        "stage": "MCP initialize",
-        "error": "MCP_TIMEOUT at test limit 20000ms"
+      "warmStartSeconds": 10,
+      "cachedInterpreterReused": true,
+      "projectSurvivedRestart": true,
+      "pass": true,
+      "ownedProcessesStopped": true
+    },
+    "windows-x64": {
+      "platform": "win32",
+      "arch": "x64",
+      "archiveSha256": "a58bcf351ae98accf709f874701f11dd7b23d07145939135c8e013b0c0845af2",
+      "gitOnPath": false,
+      "pythonOnPath": false,
+      "modelCalls": 0,
+      "realWorkBuddyUi": false,
+      "coldStartSeconds": 87,
+      "docx": {
+        "pass": true,
+        "applied": 2,
+        "skipped": 0,
+        "originalUnchanged": true,
+        "headingAndTableRetained": true,
+        "nativeSaveMatchesExport": true,
+        "sourceSha256": "d12138cb6a98c801e9d4ff9b37426fbdd3d2449c2e16f940a2da212ed07955e8",
+        "exportSha256": "0052e0802bf672967f1bb691ddae59f89f3bfe35cc7fc61d0f575c7caeffd586",
+        "sid": "a02f4184536d"
       },
-      "macosIntel": {
-        "id": 145646694635,
-        "conclusion": "failure",
-        "stage": "dependency preparation",
-        "error": "ENVIRONMENT_FAILED"
-      }
-    },
-    "archiveName": "xingchen-workbuddy-document-redactor-0.5.0-beta.1.tgz"
-  },
-  "diagnosticPreparation": {
-    "runtimePackageChanged": false,
-    "targetArchiveSha256": "7268c9c6ac2251624b7a3152f202a07c5884696c0e0283bca55e64a9c2c67554",
-    "changes": [
-      "Test connection timeout now reads the existing 120000ms connector setting",
-      "Bounded redacted environment/stderr diagnostics retained on failure"
-    ],
-    "testsPassed": 2,
-    "affectedRetentionRecheckPassed": 1,
-    "additionalCiRunsStarted": 1,
-    "proposedCiRuns": 1,
-    "proposedJobs": [
-      "Windows-x64",
-      "macOS-Intel"
-    ],
-    "rebuilds": 0,
-    "additionalLocalColdStarts": 0,
-    "state": "executed",
-    "authorization": "确认，追加1次诊断CI，只跑Windows和Intel Mac两个job，复用原包，不重打包、不重跑ARM，也不发布npm或市场。",
-    "approvedOn": "2026-12-05",
-    "ciRunsStarted": 1
-  },
-  "sourceVersion": "0.5.0-beta.2",
-  "diagnosticResult": {
-    "runId": 47514803275,
-    "url": "https://github.com/rainbowzhu22-eng/dsh-document-redactor/actions/runs/47514803275",
-    "sourceCommit": "3864798e478a09668d987d0416946d1c94f6bb22",
-    "jobs": 2,
-    "rebuilds": 0,
-    "sameArchiveSha256": "7268c9c6ac2251624b7a3152f202a07c5884696c0e0283bca55e64a9c2c67554",
-    "windows": {
-      "mcpPassed": true,
-      "tools": 5,
-      "jobPassed": false,
-      "coldPreparationReached": false,
-      "failure": "Test cleanup EPERM unlink of copied only-node/node.exe",
-      "jobId": 145657867539
-    },
-    "macosIntel": {
-      "passed": false,
-      "failure": "cryptography source wheel build invoked Rust; cc linker not available",
-      "pythonInterpreterPassed": true,
-      "jobId": 145657867328,
-      "artifactId": 15929793485
+      "warmStartSeconds": 18,
+      "cachedInterpreterReused": true,
+      "projectSurvivedRestart": true,
+      "pass": true,
+      "ownedProcessesStopped": true
     }
   },
   "repairCandidate": {
     "version": "0.5.0-beta.2",
-    "state": "source-fixed-not-built",
+    "state": "verified-same-package-three-native-platforms",
     "engineChanged": false,
     "changes": [
       "Managed pip uses binary wheels only and clears conflicting no-binary policy",
@@ -191,9 +101,9 @@
       "CI artifact names and protocol version checks read their authoritative manifests"
     ],
     "targetedEnvironmentPolicyPassed": true,
-    "additionalBuilds": 0,
-    "additionalCiRuns": 0,
-    "additionalLocalColdStarts": 0,
+    "additionalBuilds": 1,
+    "additionalCiRuns": 1,
+    "additionalLocalColdStarts": 1,
     "verificationProposed": {
       "ciRuns": 1,
       "ciJobs": [
@@ -205,11 +115,273 @@
       "sameArtifactAllPlatforms": true,
       "reusesEngineRegression": true,
       "publish": false,
-      "state": "approved",
+      "state": "completed-passed",
       "authorization": "批准完整修复验证批次",
       "approvedOn": "2026-12-05",
-      "ciRunsStarted": 0,
-      "localMacArmColdStartsStarted": 0
+      "ciRunsStarted": 1,
+      "localMacArmColdStartsStarted": 1
+    },
+    "ciRunId": 47516216696,
+    "sourceCommit": "1e9a46997a7401fab46badebfc33ec64c717a937",
+    "archiveSha256": "a58bcf351ae98accf709f874701f11dd7b23d07145939135c8e013b0c0845af2",
+    "archiveBytes": 1908636,
+    "ciUrl": "https://github.com/rainbowzhu22-eng/dsh-document-redactor/actions/runs/47516216696",
+    "artifactId": 15930699867,
+    "jobs": {
+      "package": {
+        "id": 145662236216,
+        "conclusion": "success"
+      },
+      "windows": {
+        "id": 145662303253,
+        "conclusion": "success",
+        "artifactId": 15931606219
+      },
+      "macosIntel": {
+        "id": 145662303282,
+        "conclusion": "success",
+        "artifactId": 15931680511
+      }
+    }
+  },
+  "delivery": {
+    "directory": "/Users/rainbow/Documents/ai-workflow/脱敏工具/交付文件/WorkBuddy-自动准备接入-20261205",
+    "runtimeFrom": "unchanged CI artifact 15930699867",
+    "connector": "generated separately by formal --connector-only path; fixed to the same version",
+    "postFreezeChanges": [
+      "Connector writer extraction and CLI output-only mode; not included in runtime productFiles",
+      "Validation records and delivery README"
+    ],
+    "connectorStagingTargetedPassed": 1,
+    "runtimeRepackedAfterCi": false
+  },
+  "verificationReuse": {
+    "unchangedEngineFiles": 48,
+    "engineRegression": "Existing dev.7 evidence retained; no engine tests repeated",
+    "setupAndUpgrade": "Initial 9 setup, 2 upgrade and 1 affected HTTP checks reused; affected repair policy/staging and diagnostics checks passed",
+    "newPackageScope": "Same beta.2 artifact installed via offline npm on all three native platforms; MCP and formal service DOCX path"
+  },
+  "executedCounts": {
+    "ciRuns": 3,
+    "ciJobsByRun": [
+      3,
+      2,
+      3
+    ],
+    "localMacArmColdStarts": 2,
+    "localRuntimePackagesBuilt": 1,
+    "ciRuntimePackagesBuilt": 2,
+    "frontendBuilds": 0,
+    "modelCalls": 0
+  },
+  "realWorkBuddyUi": false,
+  "npmAuthenticated": false,
+  "npmPublished": false,
+  "marketplacePublished": false,
+  "dailyConfigurationModified": false,
+  "modelCalls": 0,
+  "history": {
+    "beta1AndDiagnostic": {
+      "version": "0.5.0-beta.1",
+      "unitSetup": {
+        "passed": 9,
+        "failed": 0,
+        "transportAndProbe": "synthetic fixtures, not a native interpreter claim"
+      },
+      "offlinePackageSmoke": {
+        "passed": true,
+        "tools": 5,
+        "gitOnPath": false,
+        "pythonOnPath": false,
+        "firstAttempt": "test PATH omitted system shell; same TGZ passed after harness correction"
+      },
+      "upgradeTargeted": {
+        "passed": 2,
+        "affectedHttpTestPassed": 1
+      },
+      "builds": {
+        "local": 1,
+        "frontend": 0,
+        "firstTgzSha256": "8aae63755bf4bb320de0f8bc71da5b83355f93b955000c783ec2d4f9b5da64bd",
+        "firstTgzCurrent": false,
+        "reason": "Owner-version upgrade fix added afterwards; final CI build must include it"
+      },
+      "coldNative": {
+        "platform": "darwin",
+        "arch": "arm64",
+        "archiveSha256": "7268c9c6ac2251624b7a3152f202a07c5884696c0e0283bca55e64a9c2c67554",
+        "gitOnPath": false,
+        "pythonOnPath": false,
+        "modelCalls": 0,
+        "realWorkBuddyUi": false,
+        "coldStartSeconds": 37,
+        "docx": {
+          "pass": true,
+          "applied": 2,
+          "skipped": 0,
+          "originalUnchanged": true,
+          "headingAndTableRetained": true,
+          "nativeSaveMatchesExport": true,
+          "sourceSha256": "d12138cb6a98c801e9d4ff9b37426fbdd3d2449c2e16f940a2da212ed07955e8",
+          "exportSha256": "ff737192eaa1398e2c31b408c6bef3e2ef8ba6c034dd9482869c67e6216a30a5",
+          "sid": "eb39ccb5128c"
+        },
+        "warmStartSeconds": 2,
+        "cachedInterpreterReused": true,
+        "projectSurvivedRestart": true,
+        "pass": true,
+        "ownedProcessesStopped": true
+      },
+      "windowsNative": {
+        "pass": false,
+        "stage": "offline npm installation / MCP initialize",
+        "error": "MCP_TIMEOUT: initialize",
+        "coldPreparationReached": false,
+        "jobId": 145646694620
+      },
+      "macosIntelNative": {
+        "platform": "darwin",
+        "arch": "x64",
+        "archiveSha256": "7268c9c6ac2251624b7a3152f202a07c5884696c0e0283bca55e64a9c2c67554",
+        "gitOnPath": false,
+        "pythonOnPath": false,
+        "modelCalls": 0,
+        "realWorkBuddyUi": false,
+        "pass": false,
+        "error": "ENVIRONMENT_FAILED",
+        "ownedProcessesStopped": true
+      },
+      "pendingBatch": {
+        "state": "executed-failed-on-two-platforms",
+        "localMacArmColdStarts": 1,
+        "ciRuns": 1,
+        "ciJobs": [
+          "package",
+          "Windows-x64-native",
+          "macOS-Intel-native"
+        ],
+        "models": 0,
+        "npmOrMarketplacePublish": false,
+        "authorizationSource": "User AGENTS.md section 3 requires explicit confirmation",
+        "approvedOn": "2026-12-05",
+        "authorization": "确认，按上述批次验证：本机冷启动1次、CI 1次（3个job），三个平台使用同一最终包，先不发布npm或市场。",
+        "ciRunsStarted": 1,
+        "localMacArmColdStartsStarted": 1,
+        "transport": {
+          "connectorRead": "available",
+          "connectorCreateTree": "403 Resource not accessible by integration",
+          "fallback": "approved existing local Git/gh credentials only",
+          "ciRunsStarted": 0,
+          "authorization": "2026-12-05 用户对切换既有Git/gh通道请求回复：确认",
+          "newLogin": false,
+          "credentialChanges": false,
+          "push": "succeeded using existing Git HTTPS credentials"
+        }
+      },
+      "sourceCommit": "c9322aefbe1dcca811855bfa3567bfb2663141e0",
+      "ci": {
+        "runId": 47511199292,
+        "attempt": 1,
+        "url": "https://github.com/rainbowzhu22-eng/dsh-document-redactor/actions/runs/47511199292",
+        "commit": "c9322aefbe1dcca811855bfa3567bfb2663141e0",
+        "package": "success",
+        "windows": "MCP initialize timeout",
+        "macosIntel": "Python ready; dependency preparation failed",
+        "artifactId": 15929381008,
+        "archiveSha256": "7268c9c6ac2251624b7a3152f202a07c5884696c0e0283bca55e64a9c2c67554",
+        "jobs": {
+          "package": {
+            "id": 145646620586,
+            "conclusion": "success"
+          },
+          "windows": {
+            "id": 145646694620,
+            "conclusion": "failure",
+            "stage": "MCP initialize",
+            "error": "MCP_TIMEOUT at test limit 20000ms"
+          },
+          "macosIntel": {
+            "id": 145646694635,
+            "conclusion": "failure",
+            "stage": "dependency preparation",
+            "error": "ENVIRONMENT_FAILED"
+          }
+        },
+        "archiveName": "xingchen-workbuddy-document-redactor-0.5.0-beta.1.tgz"
+      },
+      "diagnosticPreparation": {
+        "runtimePackageChanged": false,
+        "targetArchiveSha256": "7268c9c6ac2251624b7a3152f202a07c5884696c0e0283bca55e64a9c2c67554",
+        "changes": [
+          "Test connection timeout now reads the existing 120000ms connector setting",
+          "Bounded redacted environment/stderr diagnostics retained on failure"
+        ],
+        "testsPassed": 2,
+        "affectedRetentionRecheckPassed": 1,
+        "additionalCiRunsStarted": 1,
+        "proposedCiRuns": 1,
+        "proposedJobs": [
+          "Windows-x64",
+          "macOS-Intel"
+        ],
+        "rebuilds": 0,
+        "additionalLocalColdStarts": 0,
+        "state": "executed",
+        "authorization": "确认，追加1次诊断CI，只跑Windows和Intel Mac两个job，复用原包，不重打包、不重跑ARM，也不发布npm或市场。",
+        "approvedOn": "2026-12-05",
+        "ciRunsStarted": 1
+      },
+      "diagnosticResult": {
+        "runId": 47514803275,
+        "url": "https://github.com/rainbowzhu22-eng/dsh-document-redactor/actions/runs/47514803275",
+        "sourceCommit": "3864798e478a09668d987d0416946d1c94f6bb22",
+        "jobs": 2,
+        "rebuilds": 0,
+        "sameArchiveSha256": "7268c9c6ac2251624b7a3152f202a07c5884696c0e0283bca55e64a9c2c67554",
+        "windows": {
+          "mcpPassed": true,
+          "tools": 5,
+          "jobPassed": false,
+          "coldPreparationReached": false,
+          "failure": "Test cleanup EPERM unlink of copied only-node/node.exe",
+          "jobId": 145657867539
+        },
+        "macosIntel": {
+          "passed": false,
+          "failure": "cryptography source wheel build invoked Rust; cc linker not available",
+          "pythonInterpreterPassed": true,
+          "jobId": 145657867328,
+          "artifactId": 15929793485
+        }
+      }
+    }
+  },
+  "ci": {
+    "runId": 47516216696,
+    "attempt": 1,
+    "url": "https://github.com/rainbowzhu22-eng/dsh-document-redactor/actions/runs/47516216696",
+    "commit": "1e9a46997a7401fab46badebfc33ec64c717a937",
+    "package": "success",
+    "windows": "success",
+    "macosIntel": "success",
+    "artifactId": 15930699867,
+    "archiveName": "xingchen-workbuddy-document-redactor-0.5.0-beta.2.tgz",
+    "archiveSha256": "a58bcf351ae98accf709f874701f11dd7b23d07145939135c8e013b0c0845af2",
+    "jobs": {
+      "package": {
+        "id": 145662236216,
+        "conclusion": "success"
+      },
+      "windows": {
+        "id": 145662303253,
+        "conclusion": "success",
+        "artifactId": 15931606219
+      },
+      "macosIntel": {
+        "id": 145662303282,
+        "conclusion": "success",
+        "artifactId": 15931680511
+      }
     }
   }
 }

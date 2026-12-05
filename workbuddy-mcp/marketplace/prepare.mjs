@@ -66,12 +66,20 @@ export async function stageRuntime(output) {
   await access(join(adapter, 'node_modules/undici/package.json'));
   await cp(join(adapter, 'node_modules'), join(runtime, 'node_modules'), { recursive: true });
   const connector = join(output, 'connector');
+  await writeConnector(connector, config, meta);
+  return { config, baseline, runtime, connector, sourceHashes };
+}
+
+// Emit the connection files without staging or repacking the frozen runtime artifact.
+export async function writeConnector(connector, config, meta) {
+  config ??= JSON.parse(await readFile(join(adapter, 'package.json'), 'utf8'));
+  meta ??= JSON.parse(await readFile(join(adapter, 'marketplace/connector-meta.json'), 'utf8'));
+  if (!/^\d+\.\d+\.\d+(?:-[a-zA-Z0-9.-]+)?$/.test(config.version)) throw Error('INVALID_VERSION');
+  if (meta.name !== '文书脱敏工作台') throw Error('PRODUCT_NAME_MISMATCH');
   await mkdir(join(connector, 'skills/document-redaction'), { recursive: true });
   for (const name of ['icon.svg', 'skills/document-redaction/SKILL.md'])
     await copyFile(join(adapter, 'marketplace', name), join(connector, name));
-  if (meta.name !== '文书脱敏工作台') throw Error('PRODUCT_NAME_MISMATCH');
-  meta.version = config.version;
-  await writeFile(join(connector, 'connector-meta.json'), JSON.stringify(meta, null, 2) + '\n');
+  await writeFile(join(connector, 'connector-meta.json'), JSON.stringify({ ...meta, version: config.version }, null, 2) + '\n');
   const skill = await readFile(join(connector, 'skills/document-redaction/SKILL.md'), 'utf8');
   await writeFile(join(connector, 'skills/document-redaction/SKILL.md'), skill.replace('{{VERSION}}', config.version));
   const mcp = { mcpServers: { 'document-redactor': {
@@ -80,7 +88,7 @@ export async function stageRuntime(output) {
     npmRegistries: ['https://registry.npmjs.org'], timeout: CONNECT_TIMEOUT_MS,
   } } };
   await writeFile(join(connector, 'mcp.json'), JSON.stringify(mcp, null, 2) + '\n');
-  return { config, baseline, runtime, connector, sourceHashes };
+  return { version: config.version, connector };
 }
 
 export async function build(output) {
@@ -99,7 +107,9 @@ export async function build(output) {
   return { version: record.version, archive: join(output, packed.filename), sha256: digest, connector: staged.connector };
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  const output = resolve(process.argv[2] || join(adapter, '.artifacts', JSON.parse(await readFile(join(adapter, 'package.json'), 'utf8')).version));
+  const connectorOnly = process.argv[2] === '--connector-only';
+  if (connectorOnly && !process.argv[3]) throw Error('CONNECTOR_OUTPUT_REQUIRED');
+  const output = resolve((connectorOnly ? process.argv[3] : process.argv[2]) || join(adapter, '.artifacts', JSON.parse(await readFile(join(adapter, 'package.json'), 'utf8')).version));
   await mkdir(dirname(output), { recursive: true });
-  console.log(JSON.stringify(await build(output)));
+  console.log(JSON.stringify(await (connectorOnly ? writeConnector(output) : build(output))));
 }
