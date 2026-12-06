@@ -129,7 +129,7 @@ class OrgNarrativeScope(unittest.TestCase):
 const vm=require('node:vm'),assert=require('node:assert/strict');
 const calls=[];
 const box={id:'existing',page:1,bbox:[0,0,20,20]};
-const ctx={canvas:{setPointerCapture(){}},p:{stage:'review',regions:[box],candidates:[box]},
+const ctx={canvas:{setPointerCapture(){}},sheets:[{page:{page:1}}],p:{stage:'review',regions:[box],candidates:[box]},
  cur:1,pos:()=>[10,10],candidateBoxes:a=>[a.bbox],reviewState:()=> 'redact',
  change:(...args)=>calls.push(args),activeCandidateRef:{collection:'candidates',id:'coarse'},
  activeUnlocatedId:null,activeRegion:null,base:null,start:null,drawMode:'',drag:null,zoom:1};

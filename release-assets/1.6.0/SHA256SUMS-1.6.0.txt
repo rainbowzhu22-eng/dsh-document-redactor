@@ -1,0 +1,3 @@
+4a64fcf36def9cea7271042c81e8c7780ec40ba7d34257c6867234f2d59fa3d2  dsh-document-redactor-1.6.0.tgz
+da3eb26532766c1f589208927bce6e19f402c57d349efd9da3d37f842c4e0fc6  document-redactor-1.6.0-workbuddy.tar.gz
+ec65eefc11a607d33b4b6159926d4d8e13d8b6bc3826835425d066d44b3fd0d7  document-redactor-1.6.0-kimi-codex-macos.tar.gz

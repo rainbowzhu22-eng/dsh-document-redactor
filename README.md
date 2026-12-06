@@ -1,22 +1,43 @@
-# 文书脱敏工作台
+# 文书脱敏工作台 1.6.0
 
-**WorkBuddy 自动准备接入（0.5.0-beta.2已验候选）：** 复用48个未改动的dev.7引擎文件，补齐Python自动准备、免Git分发和双平台启动。同一CI运行包已在macOS ARM／Intel、Windows x64通过原生安装、准备、DOCX正式导出及重启验证。[接入开发入口](workbuddy-mcp/README.md)记录交付与授权范围。补充的WorkBuddy5.12.3（macOS ARM）本地原包安装、内嵌打开、上传、复核和导出已通过；未发布npm或市场，市场下载入口未验证。
+把文书里的姓名、手机、邮箱等换成代号，或遮盖PDF中的敏感内容。您先检查，再决定导出。支持Word、PDF、TXT、Markdown、Excel，始终免费，普通处理在本机完成。
 
-**在 DSH 里，三步完成文书脱敏。**
+[安装与使用图文教程](https://xingchendata.com/dsh-document-redactor.html) · [下载1.6.0](https://github.com/rainbowzhu22-eng/dsh-document-redactor/releases/tag/v1.6.0)
 
-合同要交给 AI 分析，诉状要发给同事讨论，证据材料要整理成案例——反复查找、替换姓名和证件号，既费时又容易漏。
+## 选您正在用的软件
 
-文书脱敏工作台把**识别、复核、替换、还原**放进 DeepSeek Harness。上传文书，核对敏感内容，导出脱敏稿；同一案件的多份材料还能沿用同一套字段和占位符。
+| 软件 | 怎样安装 | 装好后怎样打开 |
+| --- | --- | --- |
+| WorkBuddy（Mac／Windows） | 下载对应安装包并解压，双击与电脑对应的安装文件，等待完成；首次按提示确认信任。 | 在普通聊天说“打开文书脱敏工作台”。 |
+| Kimi Work（Mac） | 下载与Codex共用的安装包并解压，双击安装；在“Work→插件→个人”安装文书脱敏工作台。 | 回到普通聊天说“打开文书脱敏工作台”。 |
+| Codex（Mac桌面端） | 下载与Kimi Work共用的安装包并解压，双击安装；在Codex新建聊天。 | 说“打开文书脱敏工作台”。 |
+| DSH（Mac／Windows） | 下载DSH插件TGZ，保持原样；在“插件→添加插件”粘贴文件完整位置并安装。 | 从侧栏打开“文书脱敏”。 |
 
-**支持 Word、PDF、TXT、Markdown、Excel · 文书在本机处理**
+不用填写Key、编辑配置或修改日常默认模型。首次安装需要联网自动准备依赖；具体支持平台与最终验证范围见发布说明。应用内与浏览器共用同一客户端的工作台，不拆成两套版本。
 
-1.5.0-dev.7 为预发布修复版，修复启动恢复未完成PDF时可能出现的后台无响应，并兼容Windows OCR的空格坐标。Windows原生18页恢复验证通过，223次健康检查成功、图像候选零失败；最终安装包Python82项及Node57项回归通过。不承诺覆盖全部Windows卡死原因，原用户文件和Win11反馈机未被远程操作。
+![真实操作示例：左右对照复核](client-integration/tutorial/assets/review.jpg)
 
-[**立即下载 v1.5.0-dev.7**](https://github.com/rainbowzhu22-eng/dsh-document-redactor/releases/tag/v1.5.0-dev.7) · [工具官网](https://xingchendata.com/dsh-document-redactor.html) · [插件使用说明](001-contract-desensitizer/04-dsh-plugin/README.md)
+## 安装以后，可以做什么？
 
-![文书脱敏工作台界面](001-contract-desensitizer/04-dsh-plugin/media/desktop-home-0.3.1.png)
+- 将身份、联系方式等敏感内容换成代号，保留需要公开的内容。
+- 对照原文和预览，补漏项、取消不应替换的内容。
+- 逐页核对PDF，手动框选遮盖需要隐藏的区域。
+- 在同一客户端沿用同案字段与代号，从历史记录接着处理。
+- 使用对应映射还原Word文字。映射含原文，单独保管。
 
-[查看新版功能、安装与验证范围](001-contract-desensitizer/04-dsh-plugin/docs/RELEASE-NOTES-1.5.0-dev.7.md)。
+## 第一次使用
+
+1. 点击上传框，选择文书。
+2. 选择金额、日期是否隐藏，开始识别。
+3. 左右核对原文和预览，滚动检查完整内容；PDF逐页看，Excel逐张工作表看。
+4. 点击“导出脱敏文件”，打开实际保存的文件检查后再发出去。
+
+**发出去的是脱敏文件。映射包含原文，不随脱敏稿外发。** 自动识别可能漏项，请结合文书检查；Excel仅支持部分常用公式，遇到不支持的公式会提示并停止导出。
+
+截图来自既有虚构样本实测，操作名称和功能保持；Codex的安装打开步骤在图文教程中用文字与流程示意说明，未冒充完整实录。
+
+<details>
+<summary>历史版本、来源与技术说明</summary>
 
 ## 1.4.3-dev.4 更新：Word控件与图片兼容修复
 
@@ -105,3 +126,5 @@ dsh plugin --profile desktop add "./dsh-document-redactor-1.5.0-dev.7.tgz"
 **DSH 适配与维护：朱玲凤 / The Data Galaxy**。
 
 插件源码位于 [`001-contract-desensitizer/04-dsh-plugin`](001-contract-desensitizer/04-dsh-plugin)，原工具与 SkillHub 资料继续保留在仓库中。上游与适配层采用 [MIT 许可](LICENSE)；相关来源声明见插件目录的 [NOTICE](001-contract-desensitizer/04-dsh-plugin/NOTICE)。
+
+</details>
