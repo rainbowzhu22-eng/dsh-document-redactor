@@ -1,7 +1,7 @@
 name: WorkBuddy double-click installer
 on:
   push:
-    branches: [codex/workbuddy-one-click-portable-check]
+    branches: [codex/workbuddy-one-click-e2e-open]
 permissions:
   contents: read
   actions: read

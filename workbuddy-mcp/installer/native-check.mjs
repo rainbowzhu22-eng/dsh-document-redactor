@@ -52,6 +52,11 @@ try{
  const call=(method,params={})=>new Promise((ok,bad)=>{const id=++next,timer=setTimeout(()=>bad(Error('MCP_TIMEOUT')),20000);pending.set(id,v=>{clearTimeout(timer);v.error?bad(Error('MCP_ERROR')):ok(v.result);});child.stdin.write(JSON.stringify({jsonrpc:'2.0',id,method,params})+'\n');});
  assert.equal((await call('initialize',{protocolVersion:'2025-11-25',capabilities:{extensions:{'io.modelcontextprotocol/ui':{}}},clientInfo:{name:'one-click-installer-check',version:'1'}})).serverInfo.version,'0.5.0-beta.2');child.stdin.write('{"jsonrpc":"2.0","method":"notifications/initialized"}\n');
  const tools=await call('tools/list');assert.equal(tools.tools.length,5);assert.equal(tools.tools[0]._meta.workbuddy.ui.launchSurface,'panel');assert.equal((await call('tools/call',{name:'redaction_status',arguments:{}})).isError,undefined);
+ // Match the real client's open -> resource-load flow; status alone is read-only.
+ assert.equal((await call('tools/call',{name:'redaction_open',arguments:{}})).isError,undefined);
+ const resources=await call('resources/list');
+ const ui=await call('resources/read',{uri:resources.resources[0].uri});
+ assert.equal(ui.contents[0].mimeType,'text/html;profile=mcp-app');report.formalOpenAndResourceLoad=true;
  const state=JSON.parse(await readFile(join(base,'data','workbench-state.json'),'utf8'));ownerPid=state.pid;
  // Reuse the established formal Word review/export test against this installation.
  const ticket=await fetch(state.url,{redirect:'manual'});assert.equal(ticket.status,303);
