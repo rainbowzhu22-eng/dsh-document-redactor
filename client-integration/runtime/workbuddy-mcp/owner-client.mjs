@@ -2,6 +2,27 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { spawn } from 'node:child_process';
 import { ADAPTER, HOME } from './paths.mjs';
+import { VERSION } from './version.mjs';
+
+export async function retirePreviousWorkbench(status, stateFile, stop = control) {
+  if (status.adapterVersion === VERSION) return false;
+  // A running preparation/export must be stopped through its own controller first.
+  // The private state, live owner token and unchanged PID must agree before a signal.
+  const before = JSON.parse(await readFile(stateFile, 'utf8'));
+  if (!Number.isSafeInteger(before.pid) || before.pid < 2 || before.pid === process.pid)
+    throw Error('INVALID_PREVIOUS_OWNER');
+  await stop('stop', stateFile);
+  const after = JSON.parse(await readFile(stateFile, 'utf8'));
+  if (before.pid !== after.pid || before.origin !== after.origin || before.ownerToken !== after.ownerToken)
+    throw Error('OWNER_CHANGED_DURING_UPGRADE');
+  process.kill(before.pid, 'SIGTERM');
+  for (let i = 0; i < 50; i++) {
+    try { process.kill(before.pid, 0); }
+    catch (error) { if (error.code === 'ESRCH') return true; throw error; }
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
+  throw Error('PREVIOUS_OWNER_DID_NOT_STOP');
+}
 
 export async function control(action, stateFile = join(HOME, 'workbench-state.json')) {
   const state = JSON.parse(await readFile(stateFile, 'utf8'));
@@ -18,15 +39,20 @@ export async function control(action, stateFile = join(HOME, 'workbench-state.js
 }
 
 export async function connectWorkbench() {
-  try { await control('status'); }
-  catch {
+  const stateFile = join(HOME, 'workbench-state.json');
+  let status;
+  try { status = await control('status'); } catch { /* No reachable owner yet. */ }
+  if (status) {
+    if (await retirePreviousWorkbench(status, stateFile)) status = null;
+  }
+  if (!status) {
     const child = spawn(process.execPath, [join(ADAPTER, 'run_local.mjs')], {
       detached: true, stdio: 'ignore', env: process.env,
     });
     child.unref();
     let ready = false;
     for (let attempt = 0; attempt < 50; attempt++) {
-      try { await control('status'); ready = true; break; }
+      try { const value = await control('status'); if (value.adapterVersion === VERSION) { ready = true; break; } }
       catch { await new Promise(resolve => setTimeout(resolve, 100)); }
     }
     if (!ready) throw Error('LOCAL_WORKBENCH_START_FAILED');

@@ -4,7 +4,8 @@ import {mkdtemp,mkdir,writeFile,readFile,rm,readdir,cp,stat} from 'node:fs/promi
 import {join,resolve,dirname} from 'node:path';
 import {createHash} from 'node:crypto';
 import {tmpdir} from 'node:os';
-import {spawnSync} from 'node:child_process';
+import {spawn,spawnSync} from 'node:child_process';
+import {pathToFileURL} from 'node:url';
 import {stage} from './assemble.mjs';
 import {install,verifyKit} from './install.mjs';
 const artifact=process.env.WORKBUDDY_FROZEN_RUNTIME;
@@ -51,6 +52,7 @@ test('one public version covers all three exact release artifacts and the Kimi/C
  for(const a of build.artifacts)assert.equal(createHash('sha256').update(await readFile(join(dirname(path),a.file))).digest('hex'),a.sha256);
  const {verify}=await import('../../client-integration/install.mjs');const {product}=await verify(build.unifiedKit);
  assert.equal(product.version,build.version);assert.equal(product.engine,build.version);
+ assert.match(product.build,/^[a-f0-9]{12}$/);
  const engine=join(build.unifiedKit,'app/engine');
  for(const [n,h]of Object.entries(build.engineFiles))assert.equal(createHash('sha256').update(await readFile(join(engine,n))).digest('hex'),h);
 });
@@ -60,4 +62,18 @@ test('formal unified installer prepares both owned entries without touching real
  const base=join(root,'unified'),r=await unified({source:build.unifiedKit,base,skills:join(root,'skills'),prepareOnly:true,clients:['codex','kimi-work']});
  assert.equal(r.version,build.version);assert.equal(r.results.codex.ok,true);assert.equal(r.results.kimi.ok,true);assert.equal(r.results.kimi.registered,false);
  const skill=await readFile(join(base,'prepared-codex/document-redactor-in-app/SKILL.md'),'utf8');assert.ok(skill.includes('open_in_codex'));assert.ok(skill.includes('queued'));
+ const receipt=JSON.parse(await readFile(join(base,'installation.json')));
+ assert.equal(receipt.target,join(base,'app-'+receipt.version+'-'+receipt.build));
+ await mkdir(join(base,'data'),{recursive:true});await writeFile(join(base,'data/preserve.txt'),'existing document');
+ await unified({source:build.unifiedKit,base,skills:join(root,'skills'),prepareOnly:true,clients:['codex','kimi-work']});
+ assert.equal(await readFile(join(base,'data/preserve.txt'),'utf8'),'existing document');
+ process.env.DOCUMENT_REDACTOR_PROFILE='universal';
+ const {retirePreviousWorkbench}=await import(pathToFileURL(join(receipt.target,'workbuddy-mcp/owner-client.mjs')));
+ const state=join(base,'previous-owner.json'),owner={pid:123,origin:'http://127.0.0.1:1234',ownerToken:'a'.repeat(64)};
+ await writeFile(state,JSON.stringify(owner));
+ await assert.rejects(retirePreviousWorkbench({adapterVersion:'old'},state,async()=>writeFile(state,JSON.stringify({...owner,ownerToken:'b'.repeat(64)}))),/OWNER_CHANGED_DURING_UPGRADE/);
+ assert.equal(await retirePreviousWorkbench({adapterVersion:build.version},state),false);
+ const child=spawn(process.execPath,['-e','setInterval(()=>{},1000)'],{stdio:'ignore'});
+ try{await writeFile(state,JSON.stringify({...owner,pid:child.pid}));assert.equal(await retirePreviousWorkbench({adapterVersion:'old'},state,async action=>assert.equal(action,'stop')),true);}
+ finally{try{child.kill();}catch{}}
 });

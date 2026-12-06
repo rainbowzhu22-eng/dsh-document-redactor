@@ -5,7 +5,7 @@ import {createHash} from 'node:crypto';
 
 export async function localWorkbench(base) {
   const s=JSON.parse(await readFile(join(base,'installation.json'),'utf8'));
-  if(s.owner!=='document-redactor-unified'||s.target!==join(resolve(base),'app-'+s.version))throw Error('INVALID_INSTALLATION');
+  if(s.owner!=='document-redactor-unified'||(s.build&&!/^[a-f0-9]{12}$/.test(s.build))||s.target!==join(resolve(base),'app-'+s.version+(s.build?'-'+s.build:'')))throw Error('INVALID_INSTALLATION');
   for(const [name,hash] of Object.entries(s.bridge)) {
     if(name.includes('..')||name.startsWith('/'))throw Error('INVALID_INSTALLATION');
     if(createHash('sha256').update(await readFile(join(s.target,name))).digest('hex')!==hash)throw Error('WORKBENCH_CHANGED');

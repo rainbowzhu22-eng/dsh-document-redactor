@@ -95,7 +95,7 @@
     "client-integration/launch.mjs": "40cbd853281d1df2701bf124b5c184a366232e8a43f2e45ae2535a02a63a0e9f",
     "workbuddy-mcp/engine.mjs": "05d567bfb664719f045eb182ffaeff13cba7b9d5d0efb15afd8b2c8137f324be",
     "workbuddy-mcp/native-export.mjs": "ba1f57aa9327c7022d744cf7fa143d595414351ede567eca67d73f04d66671d3",
-    "workbuddy-mcp/owner-client.mjs": "87ad76f227325eb6f4096477f86ff392f6e4390bb5880de13def784ee6c9038b",
+    "workbuddy-mcp/owner-client.mjs": "37b53408f8b40fe731c396c4f3ddf7159c808b84be46edc40accaaacce0b39f5",
     "workbuddy-mcp/paths.mjs": "db84c1e51a1c1d3c00d4dec17c9c94b943ac20c3a5d10419b4e3f7c53b714121",
     "workbuddy-mcp/platform-open.mjs": "418a65617c5f5f0426f4d4a7ddffd3a2ab8b78f8c7c6a5e3d6f9b10fdd3bac45",
     "workbuddy-mcp/rules-broker.mjs": "bf420170ae026ed1cfc20664bfa57ef3821d14f172748f9b9c4c930889950e14",
@@ -103,12 +103,13 @@
     "workbuddy-mcp/run_local.mjs": "ace7b7ae81b1f1199991c882f25215013eaee0165184badfb9bcf8c6e10d50bf",
     "workbuddy-mcp/runtime-adapter.mjs": "ae54e7a12229342d5e0ef9d6c88d8ffb4f9d6b2de09170e012759236174c700a",
     "workbuddy-mcp/serve_workbench.py": "5db33cb032c738d41a94097dbefb6b91ab01829b4775ffea2ba7dd1044659c0d",
+    "workbuddy-mcp/version.mjs": "9eda9305b1c0dbbfa81725bd5a8c483903985f3915eeba0caddd721e8754ca2e",
     "workbuddy-mcp/web/index.html": "c61a7b08339f3adf1f5dabf0fc903a9fb50f884c3dae7f0c93fe063836b25b8c",
     "workbuddy-mcp/web/native-rules.js": "ece2d249c189836d1c5fa6dd6e83d61469da12271840c12212a8498113eac8ad",
     "workbuddy-mcp/web/unified-ui.js": "97cdaf65e598bda057d1c19f5259770c6d27e856f4409a1be7705751abd022a1",
     "workbuddy-mcp/web/workbench.js": "f04873e27118f398699ba45aaa37763960af993728d0619ce37ee8a870676fa6",
     "workbuddy-mcp/widget-resource.mjs": "0d817993fda994b62dbc2e9c4cc177bcaac24ef15ce4b73e856ab5bf538783f0",
     "workbuddy-mcp/workbench-mcp.mjs": "eecafbdc3a8a7a94aadc845a6d6e32f3c59ba33e469f74e413d850af13f6999e",
-    "workbuddy-mcp/workbench-server.mjs": "aa2cb51321aec4265d0424c587ec3a5950ccc133b4687918772fb1649a314be1"
+    "workbuddy-mcp/workbench-server.mjs": "512654c5de13194be20fb1b71886b21c6628ca99bef93fdc80d8d52b107fa1d5"
   }
 }

@@ -1,3 +1,4 @@
+import { VERSION } from './version.mjs';
 import { saveExport, openExport } from './native-export.mjs';
 import { createServer, request as httpRequest } from 'node:http';
 import { openLocal } from './platform-open.mjs';
@@ -68,7 +69,7 @@ export async function createWorkbench({ runtime = new WorkBuddyRuntime(ROOT), ge
         if (command.action === 'stop') await service.stop();
         const { stage, preparation, error } = service.snapshot();
         response.setHeader('content-type', 'application/json');
-        response.end(JSON.stringify({ stage, preparation, error }));
+        response.end(JSON.stringify({ stage, preparation, error, adapterVersion: VERSION }));
         return;
       }
       if (url.pathname.startsWith('/ticket/') && request.method === 'GET') {

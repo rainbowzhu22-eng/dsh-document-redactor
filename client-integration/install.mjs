@@ -19,7 +19,7 @@ export async function verify(root=here) {
   if(!(await lstat(join(root,name))).isFile()||sha(await readFile(join(root,name)))!==hash)throw Error('PACKAGE_CHANGED');
  }
  const p=await json(join(root,'product.json'));
- if(p.version!==m.version||p.name!==m.name||p.engine!==m.engine)throw Error('PRODUCT_BASELINE_MISMATCH');
+ if(p.version!==m.version||p.name!==m.name||p.engine!==m.engine||(p.build||'')!==(m.build||'')||(p.build&&!/^[a-f0-9]{12}$/.test(p.build)))throw Error('PRODUCT_BASELINE_MISMATCH');
  return {manifest:m,product:p};
 }
 
@@ -41,7 +41,7 @@ export async function install({base=join(homedir(),'Library/Application Support/
  await mkdir(base,{recursive:true,mode:0o700});
  const old=await json(join(base,'installation.json')).catch(e=>{if(e.code==='ENOENT')return null;throw e;});
  if(old&&old.owner!=='document-redactor-unified')throw Error('已有安装来源不同，已保留。');
- const target=join(base,'app-'+product.version);
+ const target=join(base,'app-'+product.version+(product.build?'-'+product.build:''));
  if(existsSync(target)){
   if(!(await lstat(target)).isDirectory())throw Error('INSTALL_CONFLICT');
   for(const [name,hash] of Object.entries(manifest.files).filter(([p])=>p.startsWith('app/'))){
@@ -57,7 +57,7 @@ export async function install({base=join(homedir(),'Library/Application Support/
  if(!manifest.files[ocr])throw Error('OCR_HELPER_MISSING');
  await chmod(join(target,ocr.slice(4)),0o755);
  const bridge={};for(const name of ['owner-client.mjs','paths.mjs','run_local.mjs','workbench-server.mjs'])bridge['workbuddy-mcp/'+name]=sha(await readFile(join(target,'workbuddy-mcp',name)));
- await writeFile(join(base,'installation.json'),JSON.stringify({owner:'document-redactor-unified',version:product.version,engine:product.engine,target,python,bridge})+'\n',{mode:0o600});
+ await writeFile(join(base,'installation.json'),JSON.stringify({owner:'document-redactor-unified',version:product.version,build:product.build||undefined,engine:product.engine,target,python,bridge})+'\n',{mode:0o600});
  await cp(join(source,'launch.mjs'),join(base,'launch.mjs'));
  const launcher=join(base,'launch.mjs');
  const results={};const wants=c=>clients.includes('auto')||clients.includes(c);
