@@ -56,6 +56,16 @@ try{
  // Reuse the established formal Word review/export test against this installation.
  const ticket=await fetch(state.url,{redirect:'manual'});assert.equal(ticket.status,303);
  const cookie=ticket.headers.get('set-cookie').split(';')[0];
+ const readyStarted=Date.now();
+ while(true){
+  const response=await fetch(state.origin+'/setup-status',{headers:{cookie},signal:AbortSignal.timeout(10000)});assert.equal(response.status,200);
+  const value=await response.json();
+  if(value.stage==='ready')break;
+  if(value.stage==='error')throw Error('SERVICE_PREPARATION_FAILED: '+(value.setup?.code||'UNKNOWN'));
+  if(Date.now()-readyStarted>180000)throw Error('SERVICE_READY_TIMEOUT');
+  await new Promise(ok=>setTimeout(ok,1000));
+ }
+ report.serviceReadySeconds=+((Date.now()-readyStarted)/1000).toFixed(2);
  const testRoot=fileURLToPath(new URL('../test/',import.meta.url));
  const python=join(base,'data/workbench-data/environment',windows?'Scripts/python.exe':'bin/python');
  const docx=spawn(python,['-I',join(testRoot,'docx-roundtrip.py')],{env,stdio:['pipe','pipe','pipe'],windowsHide:true});
