@@ -1,7 +1,7 @@
 {
   "name": "文书脱敏工作台",
-  "version": "1.6.0",
-  "engine": "1.6.0",
+  "version": "1.6.1",
+  "engine": "1.6.1",
   "formats": [
     "DOCX",
     "PDF",
@@ -29,12 +29,12 @@
     }
   },
   "engine_upstream": {
-    "version": "1.5.0-dev.7",
-    "commit": "d2f76b8415d320317b3e24a3efeb166de205cfb2",
+    "version": "1.6.0",
+    "commit": "a3cc442e8d795585d1f89509d4af70e47429e853",
     "files": {
       "LICENSE": "66b2ba6d6e762a3c40a9875d89a53fac29b153de33df510d89f9c131e5d4334c",
       "NOTICE": "2d1b34032e15dcd6a4b5f3ff18a308cb375b7b32b8be501036a022c2bea1bd37",
-      "README.md": "b7dd1109946336c099a5755f832544b751118095895a791961c6242694d75428",
+      "README.md": "b94fd2676cf024f94590d31ecaf326ff6cb2d47a98423be775274c3e7d4aa8a9",
       "client.js": "cd31480d10fbe09b315e095d393ac759d92790bc6e270e7cacbfdb865c7ebfab",
       "constraints.txt": "36be4278f6445a37f73430509b105a521bcc505542a42e271b3dfd3c0e77ff9e",
       "cordis.patch.yml": "3df4efaef81b3d6af42aea4a5bbcffd512b6715784d49454c0210f75cf6f032d",
@@ -71,7 +71,7 @@
       "core/scripts/requirements.txt": "87e7bac7d343c549e4a9659fc1e8e35cdc898912963a5da6779cf4540ea6c604",
       "index.js": "456f4b8fa4d47dd64f185ba70165737d368fafb3748eff8dec9fcee16ed2cd05",
       "licenses/Apache-2.0.txt": "0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0",
-      "package.json": "0aae93b79d928ea02f0c9ee45d6a88c067c6889c54bbd110025855118089d65e",
+      "package.json": "cc2dbcbbce84da2be62d10455fca71907cd7a6888e7ca713dd5d62a20ee6b5a9",
       "presentation.py": "c51123a4c7c772f6b73026841c479d571c62fe97d4c637ce936b9cb04ff9bd18",
       "rules-agent.js": "c0c6fa3c8995e8398d3064ca8f2fdaf282ea4eb0dc7ab64de5894450e1c101ec",
       "rules_check.py": "3f6fc96bc1e4ada57b1b52338c8ea6821d7549bea573948b5fb1653d8bd1a043",
@@ -84,9 +84,9 @@
   },
   "distributions": {
     "single_public_version": true,
-    "workbuddy": "document-redactor-1.6.0-workbuddy.tar.gz",
-    "kimi_codex_macos": "document-redactor-1.6.0-kimi-codex-macos.tar.gz",
-    "dsh": "dsh-document-redactor-1.6.0.tgz",
+    "workbuddy": "document-redactor-1.6.1-workbuddy.tar.gz",
+    "kimi_codex_macos": "document-redactor-1.6.1-kimi-codex-macos.tar.gz",
+    "dsh": "dsh-document-redactor-1.6.1.tgz",
     "format": "Existing tar.gz/TGZ paths; no unsolicited ZIP"
   },
   "runtime_sources": {
@@ -94,7 +94,7 @@
     "client-integration/kimi-work.mjs": "ecfc727d5826962112677c89bcc43414dc5978567839ef84454df2fa7a3d52b0",
     "client-integration/launch.mjs": "40cbd853281d1df2701bf124b5c184a366232e8a43f2e45ae2535a02a63a0e9f",
     "workbuddy-mcp/engine.mjs": "05d567bfb664719f045eb182ffaeff13cba7b9d5d0efb15afd8b2c8137f324be",
-    "workbuddy-mcp/native-export.mjs": "ba1f57aa9327c7022d744cf7fa143d595414351ede567eca67d73f04d66671d3",
+    "workbuddy-mcp/native-export.mjs": "b15ac00cf18bf51beaa1ed20699e7bf509b60c550f9d1ec641c07e4473e130c3",
     "workbuddy-mcp/owner-client.mjs": "37b53408f8b40fe731c396c4f3ddf7159c808b84be46edc40accaaacce0b39f5",
     "workbuddy-mcp/paths.mjs": "db84c1e51a1c1d3c00d4dec17c9c94b943ac20c3a5d10419b4e3f7c53b714121",
     "workbuddy-mcp/platform-open.mjs": "418a65617c5f5f0426f4d4a7ddffd3a2ab8b78f8c7c6a5e3d6f9b10fdd3bac45",
@@ -105,11 +105,17 @@
     "workbuddy-mcp/serve_workbench.py": "5db33cb032c738d41a94097dbefb6b91ab01829b4775ffea2ba7dd1044659c0d",
     "workbuddy-mcp/version.mjs": "9eda9305b1c0dbbfa81725bd5a8c483903985f3915eeba0caddd721e8754ca2e",
     "workbuddy-mcp/web/index.html": "c61a7b08339f3adf1f5dabf0fc903a9fb50f884c3dae7f0c93fe063836b25b8c",
-    "workbuddy-mcp/web/native-rules.js": "ece2d249c189836d1c5fa6dd6e83d61469da12271840c12212a8498113eac8ad",
+    "workbuddy-mcp/web/native-rules.js": "c97dc79d3af074bf6b2cc8e980ebc8f76be8a2df70c0ced72dbd31276a149f0f",
     "workbuddy-mcp/web/unified-ui.js": "97cdaf65e598bda057d1c19f5259770c6d27e856f4409a1be7705751abd022a1",
-    "workbuddy-mcp/web/workbench.js": "f04873e27118f398699ba45aaa37763960af993728d0619ce37ee8a870676fa6",
+    "workbuddy-mcp/web/workbench.js": "83ebb86b8f2616513a45dd7c35dd5ee6f6b094db751f9b2d992d03f7bb5eee47",
     "workbuddy-mcp/widget-resource.mjs": "0d817993fda994b62dbc2e9c4cc177bcaac24ef15ce4b73e856ab5bf538783f0",
     "workbuddy-mcp/workbench-mcp.mjs": "eecafbdc3a8a7a94aadc845a6d6e32f3c59ba33e469f74e413d850af13f6999e",
     "workbuddy-mcp/workbench-server.mjs": "512654c5de13194be20fb1b71886b21c6628ca99bef93fdc80d8d52b107fa1d5"
+  },
+  "engine_changes": {
+    "client.js": "f6f0d08a43f552c7a719e9c10bbf8901f67043230741d707e93013e2585bf06b",
+    "core/scripts/contract_app_server.py": "5aa9e2563789e336c71fb53a6ea33180a0b4641b748423ca4b0e5b4981ebef56",
+    "core/scripts/contract_app_ui.py": "9bb1fdb154818328ff149cc612f717ebf04327f86aca11c7a5f611cd59c7630c",
+    "core/RETURN-MERGE.json": "b3ddc9a9f6bd822b06c1d51b5114509d808db96e99f7b7ab11dd15ba9420bd21"
   }
 }

@@ -1005,6 +1005,7 @@ __HINT__
   __RESTORE_STATUS__
   <div id="restore-msg" class="result"></div>
   __RESTORE_ACTION__
+  __LOCAL_RESTORE_CHOICES__
   <div id="restore-manual" style="margin-top:16px__MANUAL_HIDE__">
     <label class="field" style="display:block;font-size:12.8px;color:var(--sub);margin-bottom:6px">没有找到JSON格式的映射文件？手动选择对应的*.mapping.json：</label>
     <input type="file" id="manual-mapping" accept=".json">
@@ -1051,6 +1052,16 @@ async function uploadAndRestore(){
     else{ showExportProblem(out,j); }
   }catch(e){ showExportProblem(out,{stage:'还原文书',error:'未能显示还原结果。',advice:'请先查看历史项目是否已有还原稿，再重试。'}); }
 }
+async function restoreFromLocalProject(){
+  var select=document.getElementById('local-restore-project'),out=document.getElementById('restore-msg');
+  if(!select||!select.value){out.textContent='请先选择这份文书对应的本机项目。';return;}
+  try{
+    var choice=JSON.parse(select.value),headers={'Content-Type':'application/json'};
+    if(RESTORE_FROM_REVIEW)headers['X-Restore-Uploaded-Source']='1';
+    var j=await requestExportResult('/api/restore/'+SID,{method:'POST',headers:headers,body:JSON.stringify(choice)},'还原文书');
+    if(j.ok)out.innerHTML=okBox(j.output_url,j.output_name,j.applied);else showExportProblem(out,j);
+  }catch(e){showExportProblem(out,{stage:'还原文书',error:'未能显示还原结果。',advice:'请检查本机服务后重试。'});}
+}
 </script>
 """
 
@@ -1072,11 +1083,22 @@ def build_restore_landing_page(sid: str, info: Dict[str, Any]) -> bytes:
                 '<span>文档中检测到 <code>[类型#N]</code> 形态的占位符，看起来已经脱敏过。'
                 '如果您要拿回原文，请选择 <b>还原</b>。</span></div>')
 
-    if not mapping:
+    if info.get("local_mapping_ambiguous"):
+        restore_status = ('<div class="alert warn"><span class="i">⚠</span>'
+                          '<span>本机有多份不同的还原记录与这份文书对应，不能自动选择。请从所属历史项目取得对应映射。</span></div>')
+        restore_action = ""
+        manual_hide = ""
+    elif not mapping:
         restore_status = ('<div class="alert warn"><span class="i">⚠</span>'
                           '<span>没有在文档内部或同目录找到映射文件，需要您手动提供对应的JSON格式映射文件。</span></div>')
         restore_action = ""
         manual_hide = ""
+    elif info.get("mapping_source") == "local_history":
+        restore_status = ('<div class="alert ok"><span class="i">✓</span>'
+                          '<span>已自动关联本机还原记录，无需寻找或上传JSON映射文件。</span></div>')
+        restore_action = ('<button class="btn primary lg" type="button" onclick="runRestore()">'
+                          '直接还原</button>')
+        manual_hide = ";display:none"
     elif has_embedded:
         restore_status = ('<div class="alert ok"><span class="i">✓</span>'
                           '<span>已在文档内部（customXml）找到映射材料，可直接还原，无需外部文件。</span></div>')
@@ -1090,6 +1112,16 @@ def build_restore_landing_page(sid: str, info: Dict[str, Any]) -> bytes:
                           '✓ 使用已找到的映射执行还原</button>')
         manual_hide = ";display:none"
 
+    local_choices = ""
+    if not mapping and info.get("local_restore_options"):
+        options = ''.join('<option value="' + esc(json.dumps(
+            {k: row[k] for k in ("project_sid", "output_name")}, ensure_ascii=False)) + '">' +
+            esc(row["label"]) + '</option>' for row in info["local_restore_options"])
+        local_choices = ('<div class="field" style="margin:16px 0"><label for="local-restore-project">'
+                         '文书改过或改名后无法自动关联？选择脱敏时的本机项目，无需寻找JSON文件。</label>'
+                         '<select id="local-restore-project"><option value="">请选择对应项目</option>' + options +
+                         '</select><button class="btn primary" type="button" onclick="restoreFromLocalProject()">'
+                         '使用所选项目还原</button></div>')
     body = (WORKSPACE_BODY
             .replace("__HEAD_TITLE__", head_title)
             .replace("__FILENAME__", name)
@@ -1100,6 +1132,7 @@ def build_restore_landing_page(sid: str, info: Dict[str, Any]) -> bytes:
             .replace("__OCC_COUNT__", str(counts.get("occurrences", 0)))
             .replace("__RESTORE_STATUS__", restore_status)
             .replace("__RESTORE_ACTION__", restore_action)
+            .replace("__LOCAL_RESTORE_CHOICES__", local_choices)
             .replace("__MANUAL_HIDE__", manual_hide)
             .replace("__EXPORT_FEEDBACK__", EXPORT_FEEDBACK_JS)
             .replace("__RESTORE_FROM_REVIEW__", "true" if info.get("_restore_from_review") else "false"))

@@ -66,14 +66,28 @@
         const name=decodeURIComponent(match[2]);if(!/\.(docx|pdf|txt|md|xlsx|json)$/i.test(name)||/[\\/\r\n]/.test(name))return;
         event.preventDefault();
         let notice=doc.getElementById('redactor-native-save');
-        if(!notice){notice=doc.createElement('div');notice.id='redactor-native-save';notice.style.cssText='position:fixed;top:16px;left:16px;right:16px;z-index:99999;background:#fff;border:2px solid #5b4085;padding:16px;color:#222;font-size:16px';doc.body.append(notice);}
-        notice.textContent='正在保存到本机导出目录…';
+        if(!notice){
+          notice=doc.createElement('div');notice.id='redactor-native-save';
+          notice.setAttribute('role','status');notice.setAttribute('aria-live','polite');
+          notice.style.cssText='position:static;margin:12px 0;padding:12px 14px;border:1px solid #c9dfd2;border-radius:10px;background:#f2faf5;color:#244b35;font:inherit;display:flex;gap:10px;align-items:center;flex-wrap:wrap;overflow-wrap:anywhere';
+          const result=doc.getElementById('restore-msg')||doc.getElementById('result');
+          (result?.parentElement||doc.querySelector('main')||doc.body).append(notice);
+        }
+        notice.replaceChildren();
+        const message=doc.createElement('span');message.textContent='正在保存…';message.style.flex='1 1 220px';
+        const close=doc.createElement('button');close.type='button';close.className='btn sm ghost';close.textContent='关闭';close.setAttribute('aria-label','关闭保存提示');close.addEventListener('click',()=>notice.remove());
+        notice.append(message,close);
         try{
           const response=await fetch('/native-export',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'save',sid:match[1],name})});if(!response.ok)throw Error();
-          const result=await response.json();notice.textContent='已保存到本机导出目录：'+result.alias+' ';
-          const open=doc.createElement('button');open.textContent='打开文件';open.addEventListener('click',async()=>{const r=await fetch('/native-export',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'open',alias:result.alias})});if(!r.ok)notice.textContent='打开失败，文件仍保存在本机导出目录。';});notice.append(open);
-          const close=doc.createElement('button');close.textContent='关闭提示';close.addEventListener('click',()=>notice.remove());notice.append(close);
-        }catch{notice.textContent='保存失败，正式导出件仍保存在历史记录中，请重试。';}
+          const result=await response.json();message.textContent='已保存：'+(result.name||name);
+          const open=doc.createElement('button');open.type='button';open.className='btn sm ghost';open.textContent='打开文件';
+          open.addEventListener('click',async()=>{
+            open.disabled=true;
+            try{const r=await fetch('/native-export',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'open',alias:result.alias})});if(!r.ok)throw Error();}
+            catch{message.textContent='文件已保存。当前无法打开，请重新打开工作台后重试；也可从历史记录取回。';}
+            finally{open.disabled=false;}
+          });notice.insertBefore(open,close);
+        }catch{message.textContent='本次另存未完成，导出件仍在本机历史记录中。重新打开工作台后可继续保存。';}
       });
     }catch{}};iframe.addEventListener('load',loaded);loaded();
   };

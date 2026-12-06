@@ -16,7 +16,7 @@ export async function saveExport(root, sid, name) {
   if(await realpath(folder)!==folder)throw Error('INVALID_EXPORT');
   const alias=randomBytes(16).toString('hex')+'.'+name.split('.').pop().toLowerCase();
   const target=join(folder,alias);await copyFile(source,target,constants.COPYFILE_EXCL);await chmod(target,0o600);
-  return {alias,path:target};
+  return {alias,path:target,name};
 }
 export async function openExport(root,alias) {
   root=await realpath(root);

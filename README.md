@@ -1,8 +1,8 @@
-# 文书脱敏工作台 1.6.0
+# 文书脱敏工作台 1.6.1
 
 把文书里的姓名、手机、邮箱等换成代号，或遮盖PDF中的敏感内容。您先检查，再决定导出。支持Word、PDF、TXT、Markdown、Excel，始终免费，普通处理在本机完成。
 
-[安装与使用图文教程](https://xingchendata.com/dsh-document-redactor.html) · [下载1.6.0](https://github.com/rainbowzhu22-eng/dsh-document-redactor/releases/tag/v1.6.0)
+[安装与使用图文教程](https://xingchendata.com/dsh-document-redactor.html) · [下载1.6.1](https://github.com/rainbowzhu22-eng/dsh-document-redactor/releases/tag/v1.6.1)
 
 ## 选您正在用的软件
 
@@ -128,3 +128,7 @@ dsh plugin --profile desktop add "./dsh-document-redactor-1.5.0-dev.7.tgz"
 插件源码位于 [`001-contract-desensitizer/04-dsh-plugin`](001-contract-desensitizer/04-dsh-plugin)，原工具与 SkillHub 资料继续保留在仓库中。上游与适配层采用 [MIT 许可](LICENSE)；相关来源声明见插件目录的 [NOTICE](001-contract-desensitizer/04-dsh-plugin/NOTICE)。
 
 </details>
+
+## 还原本工作台处理的文书
+
+本机记录保留时，上传脱敏后的Word、TXT或Markdown会自动关联还原记录；改稿后可选择原本的本机项目，无需寻找JSON。多份不同记录不会自动猜选。换电脑或清理本机记录后，可选择另行保管的对应映射。映射含原文，不嵌入对外的脱敏文书。PDF和Excel不提供文字映射还原。

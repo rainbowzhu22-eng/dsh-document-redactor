@@ -55,7 +55,27 @@ with zipfile.ZipFile(output / 'export.docx') as z:
     assert 'Synthetic document' in ''.join(doc.itertext())
 saved = post('/native-export', {'action': 'save', 'sid': sid, 'name': result['output_name']})
 assert Path(saved['path']).read_bytes() == exported
+# The user's real next step: upload the downloaded file under a different name,
+# without choosing a mapping JSON, then restore through the installed API.
+restore_boundary = 'workbuddy-local-project-restore'
+restore_body = (('--' + restore_boundary + '\r\nContent-Disposition: form-data; name="mode"\r\n\r\nrestore\r\n'
+                 '--' + restore_boundary + '\r\nContent-Disposition: form-data; name="file"; filename="renamed-download.docx"\r\n'
+                 'Content-Type: application/vnd.openxmlformats-officedocument.wordprocessingml.document\r\n\r\n').encode()
+                + exported + ('\r\n--' + restore_boundary + '--\r\n').encode())
+reuploaded = json.loads(request('/api/upload', restore_body, 'multipart/form-data; boundary=' + restore_boundary))
+assert reuploaded.get('mapping_source') == 'local_history', reuploaded
+restored_result = post('/api/restore/' + reuploaded['sid'], {'mapping': None})
+assert restored_result.get('ok') and restored_result['applied'] == 2 and restored_result['skipped'] == 0, restored_result
+restored = request(restored_result['output_url'])
+(output / 'restored.docx').write_bytes(restored)
+with zipfile.ZipFile(source) as a, zipfile.ZipFile(output / 'restored.docx') as b:
+    for member in a.namelist():
+        if member == 'word/document.xml' or member.startswith(('word/header', 'word/footer')) and member.endswith('.xml'):
+            text = lambda z: ''.join(t.text or '' for t in ET.fromstring(z.read(member)).iter(
+                '{http://schemas.openxmlformats.org/wordprocessingml/2006/main}t'))
+            assert text(a) == text(b), member
 assert hashlib.sha256(source.read_bytes()).hexdigest() == sha
 print(json.dumps({'pass': True, 'applied': 2, 'skipped': 0, 'originalUnchanged': True,
                   'headingAndTableRetained': True, 'nativeSaveMatchesExport': True,
+                  'renamedReuploadRestoresWithoutJson': True, 'restored': 2,
                   'sourceSha256': sha, 'exportSha256': hashlib.sha256(exported).hexdigest(), 'sid': sid}))

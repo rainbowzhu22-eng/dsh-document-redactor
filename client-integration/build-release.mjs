@@ -49,8 +49,12 @@ export async function build(output){
  const core=join(repo,'001-contract-desensitizer/04-dsh-plugin');
  for(const [n,h]of Object.entries(baseline.files))if(sha(await readFile(join(core,n)))!==h)throw Error('ENGINE_BASELINE_CHANGED: '+n);
  for(const [n,h]of Object.entries(p.runtime_sources))if(sha(await readFile(join(here,'runtime',n)))!==h)throw Error('BRIDGE_CHANGED: '+n);
- // All executable engine files must still be the accepted dev.7 baseline.
- for(const [n,h]of Object.entries(p.engine_upstream.files))if(!['package.json','README.md'].includes(n)&&baseline.files[n]!==h)throw Error('ENGINE_LOGIC_CHANGED: '+n);
+ // Only explicitly pinned repair files may differ from the accepted release.
+ const engineChanges={};
+ for(const [n,h]of Object.entries(p.engine_upstream.files))if(!['package.json','README.md'].includes(n)&&baseline.files[n]!==h){
+  if(p.engine_changes?.[n]!==baseline.files[n])throw Error('ENGINE_LOGIC_CHANGED: '+n);
+  engineChanges[n]={before:h,after:baseline.files[n]};
+ }
  await mkdir(output,{recursive:false});await mkdir(join(output,'stage'));
  const dsh=join(output,'stage','package');await mkdir(dsh);
  for(const n of Object.keys(baseline.files)){await mkdir(dirname(join(dsh,n)),{recursive:true});await copyFile(join(core,n),join(dsh,n));}
@@ -65,7 +69,7 @@ export async function build(output){
  const {kit,kitName}=await stageUnified({p,core,engineFiles:baseline.files,engineSha:artifacts[0].sha256,staging:join(output,'stage')});
  artifacts.push(await pack(kit,output,p.distributions.kimi_codex_macos,kitName));
  await writeFile(join(output,'SHA256SUMS-'+p.version+'.txt'),artifacts.map(a=>a.sha256+'  '+a.file).join('\n')+'\n');
- const record={version:p.version,engine:p.engine,engineUpstream:p.engine_upstream.version,executableEngineUnchanged:true,artifacts,workbuddyRuntime:wb,unifiedKit:kit,engineFiles:baseline.files};
+ const record={version:p.version,engine:p.engine,engineUpstream:p.engine_upstream.version,executableEngineUnchanged:Object.keys(engineChanges).length===0,engineChanges,artifacts,workbuddyRuntime:wb,unifiedKit:kit,engineFiles:baseline.files};
  await writeFile(join(output,'BUILD.json'),JSON.stringify(record,null,2)+'\n');return record;
 }
 export async function correctUnified(output) {

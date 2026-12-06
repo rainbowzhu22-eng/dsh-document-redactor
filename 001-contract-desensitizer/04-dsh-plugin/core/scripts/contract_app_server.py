@@ -555,6 +555,87 @@ def _ext_of(name: str) -> str:
     return os.path.splitext(name)[1].lower()
 
 
+def _find_local_restore_mapping(work_dir: str, source: str) -> Tuple[Optional[str], bool]:
+    """Associate only an exact exported file with a mapping in this workbench.
+
+    Filenames may change during download. Never guess from a placeholder or a
+    filename: two originals can produce the same redacted text. Distinct maps
+    for identical bytes require an explicit choice instead of restoring either.
+    Existing on-disk exports also work after restart; no original text is added
+    to the distributable document or to a separate lookup database.
+    """
+    try:
+        root = os.path.realpath(work_dir)
+        size = os.path.getsize(source)
+        digest = D._sha256(source)
+        matches: Dict[str, str] = {}
+        with os.scandir(root) as sessions:
+            for session in sessions:
+                if not re.fullmatch(r"[a-f0-9]{12}", session.name) or not session.is_dir(follow_symlinks=False):
+                    continue
+                folder = os.path.join(session.path, "out")
+                if not os.path.isdir(folder) or os.path.realpath(folder) != folder:
+                    continue
+                with os.scandir(folder) as outputs:
+                    for item in outputs:
+                        if not item.name.endswith(".mapping.json") or not item.is_file(follow_symlinks=False):
+                            continue
+                        exported = item.path[:-len(".mapping.json")]
+                        if _ext_of(exported) != _ext_of(source):
+                            continue
+                        try:
+                            if (os.path.realpath(exported) != exported or not os.path.isfile(exported)
+                                    or os.path.getsize(exported) != size or D._sha256(exported) != digest):
+                                continue
+                            with open(item.path, encoding="utf-8") as handle:
+                                payload = json.load(handle)
+                            # Repeated exports can have identical restoration data
+                            # but different timestamps or downloaded filenames.
+                            payload.pop("generated_at", None)
+                            if isinstance(payload.get("source"), dict):
+                                payload["source"].pop("name", None)
+                            mapping_digest = hashlib.sha256(json.dumps(
+                                payload, sort_keys=True, ensure_ascii=False,
+                                separators=(",", ":")).encode("utf-8")).hexdigest()
+                            matches.setdefault(mapping_digest, item.path)
+                        except (OSError, ValueError, AttributeError):
+                            continue  # A project may have been removed concurrently.
+                        if len(matches) > 1:
+                            return None, True
+        return next(iter(matches.values()), None), False
+    except OSError:
+        return None, False
+
+
+def _local_restore_options(work_dir: str, source: str) -> List[Dict[str, str]]:
+    """Offer local projects for an edited document without exposing map contents."""
+    result = []
+    root = os.path.realpath(work_dir)
+    try:
+        with os.scandir(root) as sessions:
+            for session in sessions:
+                if not re.fullmatch(r"[a-f0-9]{12}", session.name) or not session.is_dir(follow_symlinks=False):
+                    continue
+                folder = os.path.join(session.path, "out")
+                if not os.path.isdir(folder) or os.path.realpath(folder) != folder:
+                    continue
+                with os.scandir(folder) as outputs:
+                    for item in outputs:
+                        if not item.name.endswith(".mapping.json") or not item.is_file(follow_symlinks=False):
+                            continue
+                        name = item.name[:-len(".mapping.json")]
+                        exported = os.path.join(folder, name)
+                        if (_ext_of(name) != _ext_of(source) or os.path.realpath(exported) != exported
+                                or not os.path.isfile(exported)):
+                            continue
+                        when = datetime.fromtimestamp(os.path.getmtime(exported)).strftime("%Y-%m-%d %H:%M:%S")
+                        result.append({"project_sid": session.name, "output_name": name,
+                                       "label": name + " · " + when})
+    except OSError:
+        pass
+    return sorted(result, key=lambda x: x["label"].rsplit(" · ", 1)[-1], reverse=True)
+
+
 def _rules_path() -> Optional[str]:
     """随包默认模板位置；仅作首次复制与升级比对来源，不是用户可编辑文件。"""
     root = os.path.dirname(os.path.abspath(__file__))
@@ -1570,10 +1651,16 @@ class AppHandler(BaseHTTPRequestHandler):
                     embedded = _extract_embedded_mapping(info["input_path"]) is not None
                 except Exception:
                     pass
+                local, ambiguous = ((None, False) if embedded else
+                                    _find_local_restore_mapping(self.state.work_dir, info["input_path"]))
                 restore_info.update(
-                    mode="restore", mapping_path="embedded" if embedded else None,
+                    mode="restore", mapping_path="embedded" if embedded else local,
                     sibling_mapping=None, has_embedded_mapping=embedded,
+                    mapping_source="embedded" if embedded else "local_history" if local else None,
+                    local_mapping_ambiguous=ambiguous,
                     _restore_from_review=True)
+            if not restore_info.get("mapping_path"):
+                restore_info["local_restore_options"] = _local_restore_options(self.state.work_dir, info["input_path"])
             self._send_html(build_restore_landing_page(sid, restore_info))
             return
         if path == "/review":
@@ -2150,6 +2237,10 @@ class AppHandler(BaseHTTPRequestHandler):
                     # 选择首个可用；如果两个都有，优先 sibling（更直观）
                     chosen = sib_mapping if (sib_mapping and os.path.exists(sib_mapping)) else (
                         "embedded" if has_embedded else None)
+                    local, ambiguous = ((None, False) if chosen else
+                                        _find_local_restore_mapping(self.state.work_dir, input_path))
+                    if local:
+                        chosen = local
                     info = {
                         "sid": sid,
                         "filename": safe_name,
@@ -2159,6 +2250,8 @@ class AppHandler(BaseHTTPRequestHandler):
                         "sibling_mapping": sib_mapping,
                         "mapping_path": chosen,
                         "has_embedded_mapping": has_embedded,
+                        "mapping_source": "local_history" if local else "embedded" if chosen == "embedded" else "file" if chosen else None,
+                        "local_mapping_ambiguous": ambiguous,
                         "outputs": {},
                     }
                     self.state.new_session(sid, info)
@@ -2168,7 +2261,7 @@ class AppHandler(BaseHTTPRequestHandler):
                         "filename": safe_name, "mode": "restore",
                         "looks_redacted": is_redacted,
                         "mapping_found": bool(chosen),
-                        "mapping_source": "embedded" if chosen == "embedded" else "file" if chosen else None,
+                        "mapping_source": "local_history" if local else "embedded" if chosen == "embedded" else "file" if chosen else None,
                         "redirect": f"/restore?sid={sid}",
                     })
                     return
@@ -2965,13 +3058,24 @@ class AppHandler(BaseHTTPRequestHandler):
                 req_mapping = req.get("mapping")
                 if req_mapping:
                     mapping_path = req_mapping
+                if req.get("project_sid") or req.get("output_name"):
+                    project_sid, output_name = req.get("project_sid"), req.get("output_name")
+                    if (req_mapping or not isinstance(project_sid, str) or
+                            not re.fullmatch(r"[a-f0-9]{12}", project_sid) or
+                            not isinstance(output_name, str) or _safe_filename(output_name) != output_name or
+                            _ext_of(output_name) != ext):
+                        self._send_json({"ok": False, "error": "请选择有效的本机历史项目。"}, 400)
+                        return
+                    mapping_path = self._history_file(project_sid, output_name + ".mapping.json")
+                    exported = self._history_file(project_sid, output_name)
+                    if not mapping_path or not exported:
+                        self._send_json({"ok": False, "error": "该项目的还原记录已不存在，请重新选择。"}, 400)
+                        return
             if restore_from_uploaded_source and not mapping_path:
                 embedded = (_extract_embedded_mapping(input_path)
                             if ext == ".docx" else None)
-                if not embedded:
-                    self._send_json({"ok": False,
-                                     "error": "上传源文件没有内嵌映射，请选择与该文件对应的JSON格式映射文件。"}, 400)
-                    return
+                # A reuploaded local export need not carry original text inside
+                # the DOCX: the exact matching local map is resolved below.
             elif not mapping_path:
                 # 当前会话生成的映射反映复核勾选与手工补录；上传时的映射只是初稿。
                 if info.get("mode") != "restore" and not restore_from_uploaded_source:
@@ -2993,6 +3097,15 @@ class AppHandler(BaseHTTPRequestHandler):
                 redacted_candidate = os.path.join(out_dir, f"{stem}_脱敏{ext or '.txt'}")
                 if os.path.exists(redacted_candidate):
                     input_path = redacted_candidate
+
+            if not mapping_path and not (ext == ".docx" and _extract_embedded_mapping(input_path)):
+                local, ambiguous = _find_local_restore_mapping(self.state.work_dir, input_path)
+                if ambiguous:
+                    self._send_json(ExportFailure("RESTORE_LOCAL_MAPPING_AMBIGUOUS",
+                        "本机有多份不同的还原记录与这份文书对应，已停止自动选择。",
+                        "从所属历史项目取得对应映射后再还原。", stage="关联本机还原记录").payload(), 409)
+                    return
+                mapping_path = local
 
             try:
                 r = restore_file(

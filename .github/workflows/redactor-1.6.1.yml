@@ -1,0 +1,46 @@
+name: Redactor 1.6.1 exact-package acceptance
+on:
+  push:
+    branches: [codex/release-1.6.1-ci]
+permissions:
+  contents: read
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(contains(github.event.head_commit.message, '[retry-windows]') && '["windows-2022"]' || contains(github.event.head_commit.message, '[retry-intel]') && '["macos-15-intel"]' || '["windows-2022","macos-15-intel"]') }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.23.0'
+      - name: Install and review/export original Word using exact final archive
+        run: node workbuddy-mcp/installer/native-check.mjs release-assets/1.6.1/document-redactor-1.6.1-workbuddy.tar.gz acceptance
+      - name: Existing repository publication hygiene gate
+        if: runner.os == 'macOS'
+        run: bash .github/scripts/open-source-gate.sh --all
+      - name: Corrected version-independent installer fixtures
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund --prefix workbuddy-mcp
+          mkdir candidate
+          tar -xzf release-assets/1.6.1/document-redactor-1.6.1-workbuddy.tar.gz -C candidate
+          node --input-type=module - <<'JS'
+          import {readFile,writeFile} from 'node:fs/promises';
+          const p=JSON.parse(await readFile('workbuddy-mcp/installer/product.json'));
+          const b=JSON.parse(await readFile('workbuddy-mcp/engine-baseline.json'));
+          await writeFile('candidate/WorkBuddy-Document-Redactor/BUILD.json',JSON.stringify({version:p.runtimeVersion,sourceHashes:Object.fromEntries(Object.entries(b.files).map(([n,h])=>['engine/'+n,h]))}));
+          await writeFile('candidate/runtime-path.txt','candidate/WorkBuddy-Document-Redactor/'+p.runtimeArchive);
+          JS
+          WORKBUDDY_FROZEN_RUNTIME="$(cat candidate/runtime-path.txt)" node --test --test-name-pattern='fresh automatic registration|edited runtime and edited owned connector' workbuddy-mcp/installer/install.test.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: redactor-1.6.1-${{ matrix.os }}
+          path: |
+            acceptance/result.json
+            acceptance/docx/*.docx

@@ -1,6 +1,7 @@
 window.__ModuleLoader__.load({ id: 'dsh-document-redactor', factory: function(require) {
   const exports = {}, React = require('react'), h = React.createElement;
   const labels = { idle: '尚未打开', preparing: '正在准备本机环境…', starting: '正在启动…', ready: '本机运行中', stopping: '正在停止…', error: '打开未完成' };
+  labels.disconnected = '连接已中断';
   const errors = { STOP_FAILED: '停止未完成，请重试停止；已保存的项目仍保留。', PYTHON_NOT_FOUND: '未找到 Python 3.9 或更新版本。请安装 Python 后重试。', PREPARATION_FAILED: '环境准备失败，请检查网络和本机安装权限后重试。', START_FAILED: '本机服务未能启动，请重试。', SERVICE_STOPPED: '本机服务已停止，可重新打开，已保存的项目仍保留。' };
   errors.PREPARATION_TIMEOUT = '准备已达到20分钟上限。已保留安装进度和缓存；可切换下载源后重试，或查看数据目录中的 environment.log。';
   const preparationLabels = { checking:'检查已有环境', environment:'准备 Python 环境', installing:'下载并安装依赖（慢网可能需要数分钟）', validating:'检查解析与 OCR 能力', ready:'环境检查完成' };
@@ -186,7 +187,12 @@ window.__ModuleLoader__.load({ id: 'dsh-document-redactor', factory: function(re
     const frame = React.useRef(null), mounted = React.useRef(false);
     const request = React.useCallback(async (action, options = {}) => {
       try { const value = await rpc({ action, ...options }); if (mounted.current) { setState(value); setError(''); } }
-      catch (cause) { if (mounted.current) setError(cause.message || '无法连接插件，请刷新DSH后重试。'); }
+      catch (cause) { if (mounted.current) {
+        const disconnected = cause.code === 'LOCAL_CONNECTION_FAILED' || /Failed to fetch|Load failed|NetworkError/i.test(cause.message || '');
+        setError(disconnected ? '本机工作台连接已中断。请回到客户端重新打开工作台，已有文书与导出文件仍保留。'
+          : cause.message || '无法连接插件，请重新打开工作台后重试。');
+        if (disconnected) setState(previous => ({...previous, stage:'disconnected'}));
+      } }
     }, [rpc]);
     React.useEffect(() => {
       mounted.current = true;
@@ -197,7 +203,7 @@ window.__ModuleLoader__.load({ id: 'dsh-document-redactor', factory: function(re
     }, [request, controls]);
     React.useEffect(() => {
       if (['idle','error'].includes(state.stage)) return;
-      const timer = setInterval(() => request('status'), state.stage === 'ready' ? 5000 : 1200);
+      const timer = setInterval(() => request('status'), ['ready','disconnected'].includes(state.stage) ? 5000 : 1200);
       return () => clearInterval(timer);
     }, [state.stage, request]);
     React.useEffect(() => {
@@ -252,13 +258,14 @@ window.__ModuleLoader__.load({ id: 'dsh-document-redactor', factory: function(re
         state.stage === 'ready' && btn('历史记录',()=>{frame.current.src=state.url+'history';setDrawer(false);}),
         state.stage === 'ready' && btn('识别规则',()=>setDrawer(true)),
         btn('帮助与反馈',()=>{setDrawer(false);setHelp(true);}),
-        !['ready','preparing','starting','stopping'].includes(state.stage) && btn(state.error === 'STOP_FAILED'?'重试停止':state.stage === 'error'?'重试打开':'打开脱敏工具',()=>request(state.error === 'STOP_FAILED'?'stop':'start',downloadSource === 'saved' ? {} : {source:downloadSource}),false,true),
+        state.stage === 'disconnected' && btn('检查连接',()=>request('status'),false,true),
+        !['ready','disconnected','preparing','starting','stopping'].includes(state.stage) && btn(state.error === 'STOP_FAILED'?'重试停止':state.stage === 'error'?'重试打开':'打开脱敏工具',()=>request(state.error === 'STOP_FAILED'?'stop':'start',downloadSource === 'saved' ? {} : {source:downloadSource}),false,true),
         ['preparing','starting'].includes(state.stage) && btn('取消准备',()=>request('stop')),
         state.stage === 'ready' && h('details',{className:'redactor-more'},h('summary',null,'更多'),h('div',{className:'redactor-menu'},
           btn('停止本机工具',()=>request('stop'))))),
       (error || state.error) && h('p',{role:'alert',className:'redactor-alert'},error || errors[state.error] || '操作未完成，请重试。'),
       h('div',{className:'redactor-body'},
-        state.stage === 'ready' ? h('iframe',{ref:frame,src:state.url,title:'本机文书脱敏与复核',referrerPolicy:'no-referrer',sandbox:'allow-scripts allow-same-origin allow-downloads allow-forms allow-popups allow-modals'}) :
+        ['ready','disconnected'].includes(state.stage) && state.url ? h('iframe',{ref:frame,src:state.url,title:'本机文书脱敏与复核',referrerPolicy:'no-referrer',sandbox:'allow-scripts allow-same-origin allow-downloads allow-forms allow-popups allow-modals'}) :
           h('div',{className:'redactor-start'},h('h1',null,'上传文书，确认后再导出'),h('p',null,'1 上传文书　→　2 复核敏感内容　→　3 导出脱敏文件'),h('p',null,'文书在本机处理。支持Word、PDF、TXT、Markdown。自动识别可能漏项，外发前请核对最终文件。'),
             h('label',null,'依赖下载源　',h('select',{value:downloadSource,disabled:busy,onChange:event=>setDownloadSource(event.target.value),'aria-label':'依赖下载源'},
               h('option',{value:'saved'},'沿用上次设置（首次使用系统默认）'),h('option',{value:'default'},'系统默认源'),h('option',{value:'pypi'},'PyPI 官方源'),h('option',{value:'tuna'},'清华 TUNA 镜像'))),

@@ -7258,6 +7258,7 @@
   registerModule.load({ id: "dsh-document-redactor", factory: function(require2) {
     const exports = {}, React3 = require2("react"), h = React3.createElement;
     const labels = { idle: "\u5C1A\u672A\u6253\u5F00", preparing: "\u6B63\u5728\u51C6\u5907\u672C\u673A\u73AF\u5883\u2026", starting: "\u6B63\u5728\u542F\u52A8\u2026", ready: "\u672C\u673A\u8FD0\u884C\u4E2D", stopping: "\u6B63\u5728\u505C\u6B62\u2026", error: "\u6253\u5F00\u672A\u5B8C\u6210" };
+    labels.disconnected = "\u8FDE\u63A5\u5DF2\u4E2D\u65AD";
     const errors = { STOP_FAILED: "\u505C\u6B62\u672A\u5B8C\u6210\uFF0C\u8BF7\u91CD\u8BD5\u505C\u6B62\uFF1B\u5DF2\u4FDD\u5B58\u7684\u9879\u76EE\u4ECD\u4FDD\u7559\u3002", PYTHON_NOT_FOUND: "\u672A\u627E\u5230 Python 3.9 \u6216\u66F4\u65B0\u7248\u672C\u3002\u8BF7\u5B89\u88C5 Python \u540E\u91CD\u8BD5\u3002", PREPARATION_FAILED: "\u73AF\u5883\u51C6\u5907\u5931\u8D25\uFF0C\u8BF7\u68C0\u67E5\u7F51\u7EDC\u548C\u672C\u673A\u5B89\u88C5\u6743\u9650\u540E\u91CD\u8BD5\u3002", START_FAILED: "\u672C\u673A\u670D\u52A1\u672A\u80FD\u542F\u52A8\uFF0C\u8BF7\u91CD\u8BD5\u3002", SERVICE_STOPPED: "\u672C\u673A\u670D\u52A1\u5DF2\u505C\u6B62\uFF0C\u53EF\u91CD\u65B0\u6253\u5F00\uFF0C\u5DF2\u4FDD\u5B58\u7684\u9879\u76EE\u4ECD\u4FDD\u7559\u3002" };
     errors.PREPARATION_TIMEOUT = "\u51C6\u5907\u5DF2\u8FBE\u523020\u5206\u949F\u4E0A\u9650\u3002\u5DF2\u4FDD\u7559\u5B89\u88C5\u8FDB\u5EA6\u548C\u7F13\u5B58\uFF1B\u53EF\u5207\u6362\u4E0B\u8F7D\u6E90\u540E\u91CD\u8BD5\uFF0C\u6216\u67E5\u770B\u6570\u636E\u76EE\u5F55\u4E2D\u7684 environment.log\u3002";
     const preparationLabels = { checking: "\u68C0\u67E5\u5DF2\u6709\u73AF\u5883", environment: "\u51C6\u5907 Python \u73AF\u5883", installing: "\u4E0B\u8F7D\u5E76\u5B89\u88C5\u4F9D\u8D56\uFF08\u6162\u7F51\u53EF\u80FD\u9700\u8981\u6570\u5206\u949F\uFF09", validating: "\u68C0\u67E5\u89E3\u6790\u4E0E OCR \u80FD\u529B", ready: "\u73AF\u5883\u68C0\u67E5\u5B8C\u6210" };
@@ -7580,7 +7581,11 @@
             setError("");
           }
         } catch (cause) {
-          if (mounted.current) setError(cause.message || "\u65E0\u6CD5\u8FDE\u63A5\u63D2\u4EF6\uFF0C\u8BF7\u5237\u65B0AI \u52A9\u624B\u540E\u91CD\u8BD5\u3002");
+          if (mounted.current) {
+            const disconnected = cause.code === "LOCAL_CONNECTION_FAILED" || /Failed to fetch|Load failed|NetworkError/i.test(cause.message || "");
+            setError(disconnected ? "\u672C\u673A\u5DE5\u4F5C\u53F0\u8FDE\u63A5\u5DF2\u4E2D\u65AD\u3002\u8BF7\u56DE\u5230\u5BA2\u6237\u7AEF\u91CD\u65B0\u6253\u5F00\u5DE5\u4F5C\u53F0\uFF0C\u5DF2\u6709\u6587\u4E66\u4E0E\u5BFC\u51FA\u6587\u4EF6\u4ECD\u4FDD\u7559\u3002" : cause.message || "\u65E0\u6CD5\u8FDE\u63A5\u63D2\u4EF6\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u5DE5\u4F5C\u53F0\u540E\u91CD\u8BD5\u3002");
+            if (disconnected) setState((previous) => ({ ...previous, stage: "disconnected" }));
+          }
         }
       }, [rpc]);
       React3.useEffect(() => {
@@ -7595,7 +7600,7 @@
       }, [request, controls2]);
       React3.useEffect(() => {
         if (["idle", "error"].includes(state.stage)) return;
-        const timer = setInterval(() => request("status"), state.stage === "ready" ? 5e3 : 1200);
+        const timer = setInterval(() => request("status"), ["ready", "disconnected"].includes(state.stage) ? 5e3 : 1200);
         return () => clearInterval(timer);
       }, [state.stage, request]);
       React3.useEffect(() => {
@@ -7700,7 +7705,8 @@
             setDrawer(false);
             setHelp(true);
           }),
-          !["ready", "preparing", "starting", "stopping"].includes(state.stage) && btn(state.error === "STOP_FAILED" ? "\u91CD\u8BD5\u505C\u6B62" : state.stage === "error" ? "\u91CD\u8BD5\u6253\u5F00" : "\u6253\u5F00\u8131\u654F\u5DE5\u5177", () => request(state.error === "STOP_FAILED" ? "stop" : "start", downloadSource === "saved" ? {} : { source: downloadSource }), false, true),
+          state.stage === "disconnected" && btn("\u68C0\u67E5\u8FDE\u63A5", () => request("status"), false, true),
+          !["ready", "disconnected", "preparing", "starting", "stopping"].includes(state.stage) && btn(state.error === "STOP_FAILED" ? "\u91CD\u8BD5\u505C\u6B62" : state.stage === "error" ? "\u91CD\u8BD5\u6253\u5F00" : "\u6253\u5F00\u8131\u654F\u5DE5\u5177", () => request(state.error === "STOP_FAILED" ? "stop" : "start", downloadSource === "saved" ? {} : { source: downloadSource }), false, true),
           ["preparing", "starting"].includes(state.stage) && btn("\u53D6\u6D88\u51C6\u5907", () => request("stop")),
           state.stage === "ready" && h("details", { className: "redactor-more" }, h("summary", null, "\u66F4\u591A"), h(
             "div",
@@ -7712,7 +7718,7 @@
         h(
           "div",
           { className: "redactor-body" },
-          state.stage === "ready" ? h("iframe", { ref: frame, src: state.url, title: "\u672C\u673A\u6587\u4E66\u8131\u654F\u4E0E\u590D\u6838", referrerPolicy: "no-referrer", sandbox: "allow-scripts allow-same-origin allow-downloads allow-forms allow-popups allow-modals" }) : h(
+          ["ready", "disconnected"].includes(state.stage) && state.url ? h("iframe", { ref: frame, src: state.url, title: "\u672C\u673A\u6587\u4E66\u8131\u654F\u4E0E\u590D\u6838", referrerPolicy: "no-referrer", sandbox: "allow-scripts allow-same-origin allow-downloads allow-forms allow-popups allow-modals" }) : h(
             "div",
             { className: "redactor-start" },
             h("h1", null, "\u4E0A\u4F20\u6587\u4E66\uFF0C\u786E\u8BA4\u540E\u518D\u5BFC\u51FA"),
@@ -7809,7 +7815,7 @@
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ type: "client-request", method, rpcId: crypto.randomUUID(), payload })
         });
-        if (!response.ok) throw Error("\u672C\u673A\u8FDE\u63A5\u5931\u8D25\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u5DE5\u4F5C\u53F0\u3002");
+        if (!response.ok) throw Object.assign(Error("\u672C\u673A\u8FDE\u63A5\u5931\u8D25\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u5DE5\u4F5C\u53F0\u3002"), { code: "LOCAL_CONNECTION_FAILED" });
         return (await response.json()).result;
       }
     }
