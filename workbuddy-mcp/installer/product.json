@@ -1,6 +1,6 @@
 {
   "name": "文书脱敏工作台",
-  "installerVersion": "0.5.0-beta.2-install.4",
+  "installerVersion": "0.5.0-beta.2-install.5",
   "runtimeVersion": "0.5.0-beta.2",
   "runtimeArchive": "xingchen-workbuddy-document-redactor-0.5.0-beta.2.tgz",
   "runtimeSha256": "a58bcf351ae98accf709f874701f11dd7b23d07145939135c8e013b0c0845af2",
@@ -9,5 +9,6 @@
     "darwin-arm64": "fceeebf57c1f4f18aa6aa92114e60e3a55fa8a31210fffac52a2886b24a957c6",
     "darwin-x64": "fea7684ed898b204119a840a8283e7062eb61c5a185c1965996d2ebfc36ef666",
     "win-x64": "7f8cb5585b380e593928948c25f94dedea987f5f5a8d51fbbf3b2a1511cc8772"
-  }
+  },
+  "bootstrapTarVersion": "8.1.2"
 }

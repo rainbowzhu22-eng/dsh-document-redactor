@@ -1,14 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtemp,mkdir,writeFile,readFile,rm,readdir,cp,stat} from 'node:fs/promises';
-import {join,resolve} from 'node:path';
+import {join,resolve,dirname} from 'node:path';
+import {createHash} from 'node:crypto';
 import {tmpdir} from 'node:os';
 import {spawnSync} from 'node:child_process';
 import {stage} from './assemble.mjs';
 import {install,verifyKit} from './install.mjs';
 const artifact=process.env.WORKBUDDY_FROZEN_RUNTIME;
-let root,kit;
-test.before(async()=>{assert.ok(artifact,'WORKBUDDY_FROZEN_RUNTIME required');root=await mkdtemp(join(tmpdir(),'workbuddy-installer-'));kit=join(root,'source');await stage({runtime:resolve(artifact),output:kit});});
+let root,kit,expectedRuntime;
+test.before(async()=>{assert.ok(artifact,'WORKBUDDY_FROZEN_RUNTIME required');expectedRuntime=JSON.parse(await readFile(join(dirname(resolve(artifact)),'BUILD.json'),'utf8'));root=await mkdtemp(join(tmpdir(),'workbuddy-installer-'));kit=join(root,'source');await stage({runtime:resolve(artifact),output:kit});});
 test.after(async()=>{await rm(root,{recursive:true,force:true});});
 async function fixture(){const base=await mkdtemp(join(root,'case-'));return {base,source:kit,configPath:join(base,'profile','mcp.json'),prepare:false};}
 test('one-click entries preserve pins and frozen package, with no policy or global runtime changes',async()=>{
@@ -18,9 +19,11 @@ test('one-click entries preserve pins and frozen package, with no policy or glob
  const sh=await readFile(mac,'utf8');assert.ok(sh.includes(p.node['darwin-arm64']));assert.ok(sh.includes(p.node['darwin-x64']));
 });
 test('fresh automatic registration preserves unrelated connector and user preferences',async()=>{
- const f=await fixture();await mkdir(join(f.base,'profile'));const before={mcpServers:{other:{command:'example',args:['--local']}},preferences:{model:'unchanged'}};await writeFile(f.configPath,JSON.stringify(before));
+ const f=await fixture();f.base=join(f.base,'安装 目录');f.configPath=join(f.base,'profile/mcp.json');await mkdir(f.base);await mkdir(join(f.base,'profile'));const before={mcpServers:{other:{command:'example',args:['--local']}},preferences:{model:'unchanged'}};await writeFile(f.configPath,JSON.stringify(before));
  const r=await install(f);assert.equal(r.registered,true);const c=JSON.parse(await readFile(f.configPath));assert.deepEqual(c.mcpServers.other,before.mcpServers.other);assert.deepEqual(c.preferences,before.preferences);assert.equal(c.mcpServers['document-redactor'].command,process.execPath);
  const backup=(await readdir(f.base)).find(n=>n.startsWith('mcp-backup-'));assert.deepEqual(JSON.parse(await readFile(join(f.base,backup))),before);
+ const chinese=Object.entries(expectedRuntime.sourceHashes).filter(([path])=>/[^\x00-\x7f]/.test(path));assert.equal(chinese.length,3);
+ for(const [path,digest]of chinese)assert.equal(createHash('sha256').update(await readFile(join(f.base,'runtime-0.5.0-beta.2',path))).digest('hex'),digest,'Chinese runtime member must retain its original name and bytes');
 });
 test('repeat installation is idempotent and preserves project data',async()=>{
  const f=await fixture();await install(f);await writeFile(join(f.base,'data','preserve.txt'),'existing project');const r=await install(f);assert.equal(r.changed,false);assert.equal(await readFile(join(f.base,'data','preserve.txt'),'utf8'),'existing project');assert.equal((await readdir(f.base)).filter(n=>n.startsWith('mcp-backup-')).length,0);

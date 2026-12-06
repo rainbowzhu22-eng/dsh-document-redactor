@@ -1,7 +1,7 @@
 name: WorkBuddy double-click installer
 on:
   push:
-    branches: [codex/workbuddy-one-click-ascii]
+    branches: [codex/workbuddy-one-click-portable]
 permissions:
   contents: read
   actions: read
@@ -47,9 +47,11 @@ jobs:
           name: workbuddy-one-click-installer
           path: candidate
       - name: Native automatic bootstrap and repeat
-        run: node workbuddy-mcp/installer/native-check.mjs candidate/WorkBuddy-文书脱敏工作台-0.5.0-beta.2-install.4.tar.gz acceptance
+        run: node workbuddy-mcp/installer/native-check.mjs candidate/WorkBuddy-文书脱敏工作台-0.5.0-beta.2-install.5.tar.gz acceptance
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: one-click-${{ matrix.os }}
-          path: acceptance/result.json
+          path: |
+            acceptance/result.json
+            acceptance/docx/*.docx

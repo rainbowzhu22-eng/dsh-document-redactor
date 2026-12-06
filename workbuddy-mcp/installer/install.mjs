@@ -1,14 +1,13 @@
-import {readFile,writeFile,mkdir,lstat,rename,rm,readdir,chmod,copyFile} from 'node:fs/promises';
+import {readFile,writeFile,mkdir,lstat,rename,rm,readdir,chmod} from 'node:fs/promises';
 import {existsSync} from 'node:fs';
 import {join,resolve,dirname,isAbsolute} from 'node:path';
 import {homedir} from 'node:os';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {createHash,randomUUID} from 'node:crypto';
-import {spawn,spawnSync} from 'node:child_process';
+import {spawn} from 'node:child_process';
 import {isDeepStrictEqual} from 'node:util';
 const HERE=dirname(fileURLToPath(import.meta.url));
 const OWNER='workbuddy-document-redactor-one-click';
-const TAR=process.platform==='win32'?join(process.env.SystemRoot||'C:\\Windows','System32','tar.exe'):'/usr/bin/tar';
 const sha=b=>createHash('sha256').update(b).digest('hex');
 const json=async p=>JSON.parse(await readFile(p,'utf8'));
 const regular=async p=>{const s=await lstat(p);if(!s.isFile()||s.isSymbolicLink())throw Error('不支持链接或特殊文件');};
@@ -24,7 +23,7 @@ export async function verifyKit(source=HERE){
   await regular(join(source,name));if(sha(await readFile(join(source,name)))!==h)throw Error('安装文件校验失败');
  }
  if(manifest.files[product.runtimeArchive]!==product.runtimeSha256||sha(await readFile(join(source,product.runtimeArchive)))!==product.runtimeSha256)throw Error('运行包来源不一致');
- for(const name of ['install.mjs','product.json','Install-Mac.command','Install-Windows.cmd'])if(!manifest.files[name])throw Error('安装清单缺少必要入口');
+ for(const name of ['install.mjs','product.json','Install-Mac.command','Install-Windows.cmd','bootstrap-tar/package.json','bootstrap-tar/dist/esm/server/index.min.js'])if(!manifest.files[name])throw Error('安装清单缺少必要入口');
  return product;
 }
 async function tree(root,prefix=''){
@@ -68,15 +67,13 @@ export async function install({source=HERE,base=defaultBase(),configPath=default
  else{
   const stage=join(base,'.install-'+randomUUID());await mkdir(stage,{mode:0o700});
   try{
-   // Windows tar can misencode non-ASCII argv. Node handles the source path;
-   // run tar with ASCII relative paths inside the private staging directory.
-   const windows=process.platform==='win32';
-   const archive=windows?'runtime.tgz':join(source,product.runtimeArchive);
-   if(windows)await copyFile(join(source,product.runtimeArchive),join(stage,archive));
-   const tarOptions={encoding:'utf8',windowsHide:true,...(windows?{cwd:stage}:{})};
-   const listing=spawnSync(TAR,['-tzf',archive],{...tarOptions,maxBuffer:2*1024*1024});
-   if(listing.status!==0||listing.stdout.trim().split(/\r?\n/).some(n=>!n.startsWith('package/')||!pathSafe(n.replace(/\/$/,''))))throw Error('运行包目录无效');
-   const r=spawnSync(TAR,['-xzf',archive,'-C',windows?'.':stage],{...tarOptions,maxBuffer:65536});if(r.status!==0)throw Error('运行包解包失败');
+   // Node filesystem APIs preserve Unicode paths on every supported platform.
+   const tar=await import(pathToFileURL(join(source,'bootstrap-tar/dist/esm/server/index.min.js')).href);
+   const archive=join(source,product.runtimeArchive),entries=[];
+   await tar.t({file:archive,onEntry:entry=>{entries.push({path:entry.path,type:entry.type});}});
+   const safe=entry=>entry.path.startsWith('package/')&&pathSafe(entry.path.replace(/\/$/,''))&&['File','OldFile','Directory'].includes(entry.type);
+   if(!entries.length||entries.some(entry=>!safe(entry)))throw Error('运行包目录无效');
+   await tar.x({file:archive,cwd:stage,preservePaths:false,filter:(path,entry)=>safe({path,type:entry.type})});
    const unpacked=join(stage,'package'),pkg=await json(join(unpacked,'package.json'));
    if(pkg.name!=='xingchen-workbuddy-document-redactor'||pkg.version!==product.runtimeVersion)throw Error('运行包版本不一致');
    // Permissions only: preserve every byte of the accepted runtime package.
