@@ -281,7 +281,7 @@ h3{font-size:13px;font-weight:600;margin:0}
 .notice-secondary{display:block;font-size:12px;font-weight:400;line-height:1.55;margin-top:3px;color:var(--sub)}
 
 /* ------------------------------------------------------------- 对比视图 */
-.toolbar{position:sticky;top:59px;z-index:40;background:rgba(255,255,255,.94);
+.toolbar{position:static;background:rgba(255,255,255,.94);
   backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
   border:1px solid var(--line);border-radius:var(--r);padding:13px 16px;margin-bottom:16px;box-shadow:var(--sh-1)}
 .tb-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
@@ -369,7 +369,7 @@ mark.ph{background:linear-gradient(135deg,#dbe3ff,#e6dcff);border:1px dashed #a9
 .empty .big{font-size:34px;margin-bottom:10px}
 
 /* ------------------------------------------------------------- 底部操作条 */
-.actionbar{position:sticky;bottom:0;z-index:45;margin-top:18px;
+.actionbar{position:static;margin-top:18px;
   background:rgba(255,255,255,.94);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
   border:1px solid var(--line);border-radius:var(--r);padding:14px 18px;box-shadow:0 -6px 24px rgba(15,26,50,.07)}
 .ab-row{display:flex;align-items:center;gap:11px;flex-wrap:wrap}
@@ -473,7 +473,7 @@ mark.lowconf{background:#eef1f7;box-shadow:inset 0 -2px 0 #cfd8e6;border:1px das
 # =============================================================== 页面骨架 =====
 
 HTML_HEAD = r"""<!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-redactor-layout="flow-v1">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -513,6 +513,49 @@ async function quitApp(){
   try{ await fetch('/api/shutdown',{method:'POST'}); }catch(e){}
   document.body.innerHTML='<div class="bye"><h1>已退出</h1><p>本地服务已停止，可以关闭此窗口。</p></div>';
 }
+// A retained WorkBuddy panel can still run its previous download hook. Keep its
+// feedback in the current page flow without reloading a review or losing choices.
+(() => {
+  if (window.parent !== window) {
+    document.documentElement.dataset.redactorEmbedded = 'true';
+    const space=document.createElement('style');
+    space.textContent='html[data-redactor-embedded] .shell{padding-bottom:112px}';
+    document.head.append(space);
+  }
+  let exportName='';
+  document.addEventListener('click',event=>{
+    const anchor=event.target.closest?.('a[href]');if(!anchor)return;
+    try {
+      const url=new URL(anchor.href,location.href);
+      if(url.origin===location.origin&&/^\/(?:history\/)?download\/[a-f0-9]{12}\//.test(url.pathname))
+        exportName=decodeURIComponent(url.pathname.split('/').pop());
+    } catch {}
+  },true);
+  const normalize=()=>{
+    const notice=document.getElementById('redactor-native-save');if(!notice)return;
+    if(notice.dataset.flowLayout!=='1') {
+      notice.dataset.flowLayout='1';
+      notice.style.cssText='position:static;margin:12px 0;padding:12px 14px;border:1px solid #c9dfd2;border-radius:10px;background:#f2faf5;color:#244b35;font:inherit;display:flex;gap:10px;align-items:center;flex-wrap:wrap;overflow-wrap:anywhere';
+      notice.setAttribute('role','status');notice.setAttribute('aria-live','polite');
+    }
+    const result=document.getElementById('restore-msg')||document.getElementById('result');
+    if(result?.parentElement&&notice.parentElement!==result.parentElement)result.parentElement.append(notice);
+    for(const node of notice.childNodes) {
+      if(node.nodeType===Node.TEXT_NODE&&exportName&&/^已保存到本机导出目录[：:]/.test(node.textContent.trim()))
+        node.textContent='已保存：'+exportName+' ';
+    }
+    for(const button of notice.querySelectorAll('button')) {
+      button.classList.add('btn','sm','ghost');
+      if(button.textContent.trim()==='关闭提示') {
+        button.textContent='关闭';button.className='btn sm ghost';
+        button.setAttribute('aria-label','关闭保存提示');
+        button.addEventListener('click',()=>notice.remove(),{once:true});
+      }
+    }
+  };
+  new MutationObserver(normalize).observe(document.body,{childList:true,subtree:true,characterData:true});
+  normalize();
+})();
 </script>
 </body>
 </html>

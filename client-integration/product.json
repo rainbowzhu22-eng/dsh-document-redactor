@@ -1,7 +1,7 @@
 {
   "name": "文书脱敏工作台",
-  "version": "1.6.1",
-  "engine": "1.6.1",
+  "version": "1.6.2",
+  "engine": "1.6.2",
   "formats": [
     "DOCX",
     "PDF",
@@ -84,9 +84,9 @@
   },
   "distributions": {
     "single_public_version": true,
-    "workbuddy": "document-redactor-1.6.1-workbuddy.tar.gz",
-    "kimi_codex_macos": "document-redactor-1.6.1-kimi-codex-macos.tar.gz",
-    "dsh": "dsh-document-redactor-1.6.1.tgz",
+    "workbuddy": "document-redactor-1.6.2-workbuddy.tar.gz",
+    "kimi_codex_macos": "document-redactor-1.6.2-kimi-codex-macos.tar.gz",
+    "dsh": "dsh-document-redactor-1.6.2.tgz",
     "format": "Existing tar.gz/TGZ paths; no unsolicited ZIP"
   },
   "runtime_sources": {
@@ -108,14 +108,14 @@
     "workbuddy-mcp/web/native-rules.js": "c97dc79d3af074bf6b2cc8e980ebc8f76be8a2df70c0ced72dbd31276a149f0f",
     "workbuddy-mcp/web/unified-ui.js": "97cdaf65e598bda057d1c19f5259770c6d27e856f4409a1be7705751abd022a1",
     "workbuddy-mcp/web/workbench.js": "83ebb86b8f2616513a45dd7c35dd5ee6f6b094db751f9b2d992d03f7bb5eee47",
-    "workbuddy-mcp/widget-resource.mjs": "0d817993fda994b62dbc2e9c4cc177bcaac24ef15ce4b73e856ab5bf538783f0",
-    "workbuddy-mcp/workbench-mcp.mjs": "eecafbdc3a8a7a94aadc845a6d6e32f3c59ba33e469f74e413d850af13f6999e",
+    "workbuddy-mcp/widget-resource.mjs": "cb750d45979b113b41ba5753788695f13999429b3e671a92a76f94899d625739",
+    "workbuddy-mcp/workbench-mcp.mjs": "1ee32c819f187679cff21e710448a26b85cd00094a7acbb3639d978ed1def9a6",
     "workbuddy-mcp/workbench-server.mjs": "512654c5de13194be20fb1b71886b21c6628ca99bef93fdc80d8d52b107fa1d5"
   },
   "engine_changes": {
     "client.js": "f6f0d08a43f552c7a719e9c10bbf8901f67043230741d707e93013e2585bf06b",
     "core/scripts/contract_app_server.py": "5aa9e2563789e336c71fb53a6ea33180a0b4641b748423ca4b0e5b4981ebef56",
-    "core/scripts/contract_app_ui.py": "9bb1fdb154818328ff149cc612f717ebf04327f86aca11c7a5f611cd59c7630c",
-    "core/RETURN-MERGE.json": "b3ddc9a9f6bd822b06c1d51b5114509d808db96e99f7b7ab11dd15ba9420bd21"
+    "core/scripts/contract_app_ui.py": "50bbf7f6824e8f384b7cb8db9adb52ba4bad212a5f10205a68dce29867370a1c",
+    "core/RETURN-MERGE.json": "18509068fe9918ab71079cfd86a9dc5d4710598af2dfad354f3c7b1ff5ef8bd4"
   }
 }

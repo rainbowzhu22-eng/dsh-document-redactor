@@ -1,5 +1,5 @@
 import { VERSION } from './version.mjs';
-import { appResource, accessResource, ACCESS_URI, APP_URI, LEGACY_APP_URI, LEGACY_APP_V3_URI, APP_MIME } from './widget-resource.mjs';
+import { appResource, accessResource, ACCESS_URI, APP_URI, LEGACY_APP_URI, LEGACY_APP_V3_URI, LEGACY_APP_V4_URI, APP_MIME } from './widget-resource.mjs';
 import { createInterface } from 'node:readline';
 import { realpathSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -66,7 +66,7 @@ export async function dispatch(workbench, message, initialized, opener = openWor
   if (message.method === 'resources/list') return { resources: [{ uri: APP_URI, name: 'redaction-workbench', mimeType: APP_MIME }] };
   if (message.method === 'resources/read') {
     if (message.params?.uri === ACCESS_URI) return accessResource(await workbench.widget());
-    if (![APP_URI, LEGACY_APP_URI, LEGACY_APP_V3_URI].includes(message.params?.uri)) throw Object.assign(Error('Unknown resource'), { code: -32602 });
+    if (![APP_URI, LEGACY_APP_URI, LEGACY_APP_V3_URI, LEGACY_APP_V4_URI].includes(message.params?.uri)) throw Object.assign(Error('Unknown resource'), { code: -32602 });
     return appResource(await workbench.widget(), message.params.uri);
   }
   if (message.method !== 'tools/call') throw Object.assign(Error('Method not found'), { code: -32601 });

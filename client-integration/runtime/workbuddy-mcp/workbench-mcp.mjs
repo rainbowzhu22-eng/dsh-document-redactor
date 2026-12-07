@@ -1,4 +1,5 @@
-import { appResource, accessResource, ACCESS_URI, APP_URI, LEGACY_APP_URI, LEGACY_APP_V3_URI, APP_MIME } from './widget-resource.mjs';
+import { VERSION } from './version.mjs';
+import { appResource, accessResource, ACCESS_URI, APP_URI, LEGACY_APP_URI, LEGACY_APP_V3_URI, LEGACY_APP_V4_URI, APP_MIME } from './widget-resource.mjs';
 import { createInterface } from 'node:readline';
 import { realpathSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -55,7 +56,7 @@ export async function dispatch(workbench, message, initialized, opener = openWor
     return {
       protocolVersion: ['2024-11-05','2025-03-26','2025-06-18','2025-11-25'].includes(message.params?.protocolVersion)
         ? message.params.protocolVersion : '2025-11-25',
-      capabilities: { tools: {}, resources: {} }, serverInfo: { name: UNIVERSAL ? 'document-redactor' : 'workbuddy-document-redactor', version: UNIVERSAL ? (process.env.DOCUMENT_REDACTOR_VERSION || '0.1.1-beta.1') : '0.2.0' },
+      capabilities: { tools: {}, resources: {} }, serverInfo: { name: 'workbuddy-document-redactor', version: VERSION },
       instructions: '用户要求文书脱敏时调用redaction_open，随后由用户在本机页面上传、复核和导出。不要读取文书、会话目录、原值或还原映射。只有用户在本机页面发起规则方案后，才调用redaction_rules_context及redaction_rules_submit；不能代用户确认应用。',
     };
   }
@@ -65,7 +66,7 @@ export async function dispatch(workbench, message, initialized, opener = openWor
   if (message.method === 'resources/list') return { resources: [{ uri: APP_URI, name: 'redaction-workbench', mimeType: APP_MIME }] };
   if (message.method === 'resources/read') {
     if (message.params?.uri === ACCESS_URI) return accessResource(await workbench.widget());
-    if (![APP_URI, LEGACY_APP_URI, LEGACY_APP_V3_URI].includes(message.params?.uri)) throw Object.assign(Error('Unknown resource'), { code: -32602 });
+    if (![APP_URI, LEGACY_APP_URI, LEGACY_APP_V3_URI, LEGACY_APP_V4_URI].includes(message.params?.uri)) throw Object.assign(Error('Unknown resource'), { code: -32602 });
     return appResource(await workbench.widget(), message.params.uri);
   }
   if (message.method !== 'tools/call') throw Object.assign(Error('Method not found'), { code: -32601 });

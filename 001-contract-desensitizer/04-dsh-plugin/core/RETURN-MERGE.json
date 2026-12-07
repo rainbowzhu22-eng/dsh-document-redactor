@@ -4,7 +4,7 @@
   "baseline_manifest_sha256": "3c2708d865bb2aaed69a799811f9c0bdd43d1eec7c4c655f4ae27af79b361e83",
   "return_zip_sha256": "aa40bebaa418db68be5cf459bdf5792ef97830de6bd1c847475516f7cb40d191",
   "return_tgz_sha256": "622863226ba204c08e28c20a31213ae36ee5499d408342009972df711138de65",
-  "local_candidate_version": "1.6.1",
+  "local_candidate_version": "1.6.2",
   "source_status": "main-thread-native-initialization-before-pdf-recovery-candidate",
   "preserved": [
     "original R99 provenance, rule template, license and engine selftest entrypoints",
@@ -40,7 +40,8 @@
     "REDACT-ITER-027@1: backend stderr inherits service.log directly instead of a host-drained pipe; fixes reproducible HTTP head-of-line blocking when host event loop is unavailable and stderr pipe fills. Original Windows incident trigger not independently confirmed.",
     "REDACT-ITER-027@1: initialize NumPy/Pillow/PDFium/image detector modules on the service main thread before watchdog, HTTP, recovery or OCR prewarm threads; do not bind/recover on initialization failure. Synthetic 18-page recovery passed local tests; Windows validation pending.",
     "REDACT-ITER-027@1: Windows OCR whitespace coordinates are None; image/character-span geometry validates boxes and slices aligned text before removing whitespace boxes, preventing page-wide TypeError without inventing nonspace coordinates.",
-    "1.6.1: associate exact local exports with their stored restoration maps; allow explicit local-project restore for edited documents"
+    "1.6.1: associate exact local exports with their stored restoration maps; allow explicit local-project restore for edited documents",
+    "1.6.2: keep review filters and export results in page flow; normalize retained native save notices; reserve embedded host bottom clearance"
   ],
   "files": {
     "SKILL.md": "5426d6701fbf27f7ae4a65533e287a20048db1078aaf2e7c02b13c0022009f0f",
@@ -48,7 +49,7 @@
     "references/第三方组件与许可声明.md": "cc98946e14db9836226e774efce09ddda80c7abb25cdaa9de8a13dc99776f1c8",
     "references/脱敏规则清单.md": "90bc3e4d7aa081801fc64e74bad2ca8c08ee48355c97ee37f70282c5a83aad0a",
     "scripts/contract_app_server.py": "5aa9e2563789e336c71fb53a6ea33180a0b4641b748423ca4b0e5b4981ebef56",
-    "scripts/contract_app_ui.py": "9bb1fdb154818328ff149cc612f717ebf04327f86aca11c7a5f611cd59c7630c",
+    "scripts/contract_app_ui.py": "50bbf7f6824e8f384b7cb8db9adb52ba4bad212a5f10205a68dce29867370a1c",
     "scripts/contract_docx_comments.py": "2f3c17fdeaa136bf1f803de5f57334eb4bc93dcf3c3f820eb82b8f3675f45f32",
     "scripts/contract_docx_revisions.py": "49141f615439c31671f4144a64529135fd60319745c1769a805e6a032bfa2b92",
     "scripts/contract_pdf_ocr_worker.py": "1c58157eeabba24d76abfe0ad3de3c9cded18c76a41efbdf67ab891018e12bef",

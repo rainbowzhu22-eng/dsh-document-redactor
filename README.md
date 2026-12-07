@@ -1,14 +1,16 @@
-# 文书脱敏工作台 1.6.1
+# 文书脱敏工作台 1.6.2
+
+**1.6.2：** 修正复核筛选栏与导出区遮挡、旧保存横条不能关闭的问题，并增加WorkBuddy重新连接入口。Mac上的WorkBuddy、Kimi Work、Codex与DSH已分别从原始Word完成上传、滚动复核和实际导出；本次未重复五格式全矩阵。
 
 把文书里的姓名、手机、邮箱等换成代号，或遮盖PDF中的敏感内容。您先检查，再决定导出。支持Word、PDF、TXT、Markdown、Excel，始终免费，普通处理在本机完成。
 
-[安装与使用图文教程](https://xingchendata.com/dsh-document-redactor.html) · [下载1.6.1](https://github.com/rainbowzhu22-eng/dsh-document-redactor/releases/tag/v1.6.1)
+[安装与使用图文教程](https://xingchendata.com/dsh-document-redactor.html) · [下载1.6.2](https://github.com/rainbowzhu22-eng/dsh-document-redactor/releases/tag/v1.6.2)
 
 ## 选您正在用的软件
 
 | 软件 | 怎样安装 | 装好后怎样打开 |
 | --- | --- | --- |
-| WorkBuddy（Mac／Windows） | 下载对应安装包并解压，双击与电脑对应的安装文件，等待完成；首次按提示确认信任。 | 在普通聊天说“打开文书脱敏工作台”。 |
+| WorkBuddy（Mac／Windows） | 下载对应安装包并解压，双击与电脑对应的安装文件，等待完成；首次进入“专家·技能·连接器→连接器→自定义连接器”，找到document-redactor，点击“信任”；看到绿色及5/5工具已启用后使用。 | 在普通聊天说“打开文书脱敏工作台”。 |
 | Kimi Work（Mac） | 下载与Codex共用的安装包并解压，双击安装；在“Work→插件→个人”安装文书脱敏工作台。 | 回到普通聊天说“打开文书脱敏工作台”。 |
 | Codex（Mac桌面端） | 下载与Kimi Work共用的安装包并解压，双击安装；在Codex新建聊天。 | 说“打开文书脱敏工作台”。 |
 | DSH（Mac／Windows） | 下载DSH插件TGZ，保持原样；在“插件→添加插件”粘贴文件完整位置并安装。 | 从侧栏打开“文书脱敏”。 |
@@ -34,7 +36,7 @@
 
 **发出去的是脱敏文件。映射包含原文，不随脱敏稿外发。** 自动识别可能漏项，请结合文书检查；Excel仅支持部分常用公式，遇到不支持的公式会提示并停止导出。
 
-截图来自既有虚构样本实测，操作名称和功能保持；Codex的安装打开步骤在图文教程中用文字与流程示意说明，未冒充完整实录。
+图文教程使用真实虚构样本截图，包含Codex安装、打开、上传和复核步骤；截图按对应版本标明，不代表完整连续录像。WorkBuddy安装或升级后如仍打开旧页面，请正常退出客户端再打开，并检查新连接器已信任。
 
 <details>
 <summary>历史版本、来源与技术说明</summary>
