@@ -1,7 +1,7 @@
 {
   "name": "文书脱敏工作台",
-  "version": "1.6.3",
-  "engine": "1.6.3",
+  "version": "1.7.0",
+  "engine": "1.7.0",
   "formats": [
     "DOCX",
     "PDF",
@@ -29,17 +29,17 @@
     }
   },
   "engine_upstream": {
-    "version": "1.6.2",
-    "commit": "e127b650ded86a6c434f934400f04af3096edce7",
+    "version": "1.6.3",
+    "commit": "51d5170cc1258b3bc239984b7b2d8c19a3778984",
     "files": {
       "LICENSE": "66b2ba6d6e762a3c40a9875d89a53fac29b153de33df510d89f9c131e5d4334c",
       "NOTICE": "2d1b34032e15dcd6a4b5f3ff18a308cb375b7b32b8be501036a022c2bea1bd37",
-      "README.md": "3306b35df176759f5707730ee5eb4692934ef66bab878dd7b563f5030ad94a3d",
+      "README.md": "eced8ec1644417e91ff2a1b4365372289fc3faa3860c666df650162271eb6625",
       "client.js": "f6f0d08a43f552c7a719e9c10bbf8901f67043230741d707e93013e2585bf06b",
       "constraints.txt": "36be4278f6445a37f73430509b105a521bcc505542a42e271b3dfd3c0e77ff9e",
       "cordis.patch.yml": "3df4efaef81b3d6af42aea4a5bbcffd512b6715784d49454c0210f75cf6f032d",
       "core/BASELINE.json": "3c2708d865bb2aaed69a799811f9c0bdd43d1eec7c4c655f4ae27af79b361e83",
-      "core/RETURN-MERGE.json": "18509068fe9918ab71079cfd86a9dc5d4710598af2dfad354f3c7b1ff5ef8bd4",
+      "core/RETURN-MERGE.json": "5cd0ee7512e29179b4c0600b499e09b0b4587a6ac6a6c010a318a8e108cd3b46",
       "core/SKILL.md": "5426d6701fbf27f7ae4a65533e287a20048db1078aaf2e7c02b13c0022009f0f",
       "core/references/使用说明.md": "267b89d7dc6e216c03865d2bfa1848a1dc87dc6c4dd86e8686c77eb6115c00e8",
       "core/references/第三方组件与许可声明.md": "cc98946e14db9836226e774efce09ddda80c7abb25cdaa9de8a13dc99776f1c8",
@@ -47,7 +47,7 @@
       "core/scripts/contract_app_server.py": "5aa9e2563789e336c71fb53a6ea33180a0b4641b748423ca4b0e5b4981ebef56",
       "core/scripts/contract_app_ui.py": "50bbf7f6824e8f384b7cb8db9adb52ba4bad212a5f10205a68dce29867370a1c",
       "core/scripts/contract_docx_comments.py": "2f3c17fdeaa136bf1f803de5f57334eb4bc93dcf3c3f820eb82b8f3675f45f32",
-      "core/scripts/contract_docx_revisions.py": "49141f615439c31671f4144a64529135fd60319745c1769a805e6a032bfa2b92",
+      "core/scripts/contract_docx_revisions.py": "998b8fae01cb2414e8af98b92fe4169d082e63f8f2ce420b2d650da05e385838",
       "core/scripts/contract_export_errors.py": "4a2f663f5568d85a15bf55f4ed8f89813b70c97e880e3f622101687b55a0a940",
       "core/scripts/contract_pdf_ocr_worker.py": "1c58157eeabba24d76abfe0ad3de3c9cded18c76a41efbdf67ab891018e12bef",
       "core/scripts/contract_pdf_project.py": "f79a8bd7a4a994ed0abcde7350f9d66ccbb9f122ab5b0e6bf7f9ae14ca97c204",
@@ -58,7 +58,7 @@
       "core/scripts/contract_pixel_seals.py": "09873a5a2187aa0077c4bb5e87776f5171193a44006323c4e0c4ffc21577b85a",
       "core/scripts/contract_redaction_policy.py": "a446588d551e86d597503c796a28c582bc7a6c40dca0945d5104bfdc1bbd3349",
       "core/scripts/contract_redactor.py": "29e67d5f485347f5f3350b43767eee78a1dca9a5e0bbe0620d4324a5662818f8",
-      "core/scripts/contract_review_ext.py": "77a6eeac28ad90708cf6f0bd8d602a0338b189cb2031fe4581da169e72827ddf",
+      "core/scripts/contract_review_ext.py": "cd2291cfc536a1cb2cbb5447c186211b81412c9a8bc5779417198f7fe03f9a92",
       "core/scripts/contract_sensitive_detector.py": "5242dfc9dce485694b363c8db77d02f75878d88722f3f0d97447793ab74d01b0",
       "core/scripts/contract_ui_notices.py": "6bec95f98878d9557596b6ceea662f02cab86f34c4b626fc875b725988a8f823",
       "core/scripts/contract_xlsx.py": "495c63c349530cbced3df2a56b983812afc3d8477285d7cd8db2b3adb457e60d",
@@ -71,7 +71,7 @@
       "core/scripts/requirements.txt": "87e7bac7d343c549e4a9659fc1e8e35cdc898912963a5da6779cf4540ea6c604",
       "index.js": "456f4b8fa4d47dd64f185ba70165737d368fafb3748eff8dec9fcee16ed2cd05",
       "licenses/Apache-2.0.txt": "0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0",
-      "package.json": "d81ce7adb90523b3c6fe5fafd9ae128eba237fb2a789e359ed6805af30d9fe4e",
+      "package.json": "999af32bb6285b3ccb966c33d0ed21b584a11d65d5f7e945865569fe4cb33640",
       "presentation.py": "c51123a4c7c772f6b73026841c479d571c62fe97d4c637ce936b9cb04ff9bd18",
       "rules-agent.js": "c0c6fa3c8995e8398d3064ca8f2fdaf282ea4eb0dc7ab64de5894450e1c101ec",
       "rules_check.py": "3f6fc96bc1e4ada57b1b52338c8ea6821d7549bea573948b5fb1653d8bd1a043",
@@ -84,9 +84,9 @@
   },
   "distributions": {
     "single_public_version": true,
-    "workbuddy": "document-redactor-1.6.3-workbuddy.tar.gz",
-    "kimi_codex_macos": "document-redactor-1.6.3-kimi-codex-macos.tar.gz",
-    "dsh": "dsh-document-redactor-1.6.3.tgz",
+    "workbuddy": "document-redactor-1.7.0-workbuddy.tar.gz",
+    "kimi_codex_macos": "document-redactor-1.7.0-kimi-codex-macos.tar.gz",
+    "dsh": "dsh-document-redactor-1.7.0.tgz",
     "format": "Existing tar.gz/TGZ paths; no unsolicited ZIP"
   },
   "runtime_sources": {
@@ -94,7 +94,7 @@
     "client-integration/kimi-work.mjs": "ecfc727d5826962112677c89bcc43414dc5978567839ef84454df2fa7a3d52b0",
     "client-integration/launch.mjs": "40cbd853281d1df2701bf124b5c184a366232e8a43f2e45ae2535a02a63a0e9f",
     "workbuddy-mcp/engine.mjs": "05d567bfb664719f045eb182ffaeff13cba7b9d5d0efb15afd8b2c8137f324be",
-    "workbuddy-mcp/native-export.mjs": "b15ac00cf18bf51beaa1ed20699e7bf509b60c550f9d1ec641c07e4473e130c3",
+    "workbuddy-mcp/native-export.mjs": "4524df85caf20b957249faf708f0d044a636cd35d9aad7ae00666071b92b06cd",
     "workbuddy-mcp/owner-client.mjs": "37b53408f8b40fe731c396c4f3ddf7159c808b84be46edc40accaaacce0b39f5",
     "workbuddy-mcp/paths.mjs": "db84c1e51a1c1d3c00d4dec17c9c94b943ac20c3a5d10419b4e3f7c53b714121",
     "workbuddy-mcp/platform-open.mjs": "418a65617c5f5f0426f4d4a7ddffd3a2ab8b78f8c7c6a5e3d6f9b10fdd3bac45",
@@ -105,16 +105,29 @@
     "workbuddy-mcp/serve_workbench.py": "5db33cb032c738d41a94097dbefb6b91ab01829b4775ffea2ba7dd1044659c0d",
     "workbuddy-mcp/version.mjs": "9eda9305b1c0dbbfa81725bd5a8c483903985f3915eeba0caddd721e8754ca2e",
     "workbuddy-mcp/web/index.html": "c61a7b08339f3adf1f5dabf0fc903a9fb50f884c3dae7f0c93fe063836b25b8c",
-    "workbuddy-mcp/web/native-rules.js": "c97dc79d3af074bf6b2cc8e980ebc8f76be8a2df70c0ced72dbd31276a149f0f",
+    "workbuddy-mcp/web/native-rules.js": "1110f36b4f21c0793060bd4aa87255b435c2672b898288f9531b9d37fb77f5a5",
     "workbuddy-mcp/web/unified-ui.js": "97cdaf65e598bda057d1c19f5259770c6d27e856f4409a1be7705751abd022a1",
-    "workbuddy-mcp/web/workbench.js": "83ebb86b8f2616513a45dd7c35dd5ee6f6b094db751f9b2d992d03f7bb5eee47",
+    "workbuddy-mcp/web/workbench.js": "d9e9d53953ed62da60cd8847b85d1b582ed2cc100ea6a9e334997b2c88cdbd72",
     "workbuddy-mcp/widget-resource.mjs": "cb750d45979b113b41ba5753788695f13999429b3e671a92a76f94899d625739",
     "workbuddy-mcp/workbench-mcp.mjs": "1ee32c819f187679cff21e710448a26b85cd00094a7acbb3639d978ed1def9a6",
-    "workbuddy-mcp/workbench-server.mjs": "512654c5de13194be20fb1b71886b21c6628ca99bef93fdc80d8d52b107fa1d5"
+    "workbuddy-mcp/workbench-server.mjs": "0d312f01574a58f66616e2e2b4c1c20eb53d0dc859a4302b95a118420862920e"
   },
   "engine_changes": {
-    "core/RETURN-MERGE.json": "5cd0ee7512e29179b4c0600b499e09b0b4587a6ac6a6c010a318a8e108cd3b46",
-    "core/scripts/contract_docx_revisions.py": "998b8fae01cb2414e8af98b92fe4169d082e63f8f2ce420b2d650da05e385838",
-    "core/scripts/contract_review_ext.py": "cd2291cfc536a1cb2cbb5447c186211b81412c9a8bc5779417198f7fe03f9a92"
+    "client.js": "f7fbe8425e725d4e7a40e92afa08c52ef6c29607d1010c40f7a446a7335ccd8a",
+    "core/RETURN-MERGE.json": "90636e11d0c73cb6dbd973eedf4855680296a7d38caf6b7cf086d38410278916",
+    "core/references/使用说明.md": "efd5c2d2e1129ed7810fd7631e56adaafc30f78eadcff1e97efd0d894902e975",
+    "core/references/脱敏规则清单.md": "ba6e51ed2e801bfc0a0e5b3f0f95745eb27c40ee30e17e6a6370065d27067d42",
+    "core/scripts/contract_app_server.py": "d0c17b9494eb9c2215a2c8122136f3f0822d263588f4d51a56ea2412dbfecbcc",
+    "core/scripts/contract_app_ui.py": "ef1aab89501b627937715ee5f7e6a46dc7157c88fe991c7161c8b15c674688d2",
+    "core/scripts/contract_pdf_project.py": "283929b2223e14b4a7198ff6be07cbbf527a64249e491175bfa7cb0d47078ac0",
+    "core/scripts/contract_pdf_ui.py": "853f0c92d7265d19583b9e46f72f8626b0f5b5bb8b5653dc3af250ba028a6011",
+    "core/scripts/contract_review_ext.py": "447b3b09168263b270e201e6c2c8836ced93f996bf31093ce8c2c0dbe6732ba4",
+    "core/scripts/contract_sensitive_detector.py": "89d14400fd2107977363c57737f50088681ea71a7b20436e05501be071683e11",
+    "index.js": "6cc4bba6e1b946e8edbf1d12d456da9d3a5ef4565c849d8e882b7ade37bf60b7",
+    "presentation.py": "64b7b2c0ab132cc4e98a0cdaf871de2deacb5997ad5bbafd27e2a6109e84661d",
+    "runtime.js": "1194560b6907b7816f7f5f3d02f306c9add66398f25a2c42eb3389effe84a174",
+    "core/scripts/contract_review_history.py": "b6d51c4e252d0ff84da4015bd14a2fce1fdad2e31f772adcc34b2b9f3b463078",
+    "native-export.js": "c742dd6f3690820f8b63fab18da57dce97089bc0758d11e5125764a1b4b9957d",
+    "native-save.js": "1b22700feafcdd840de78260b66aa18eb2a3b6b2df6591948b16e03d9d66b181"
   }
 }

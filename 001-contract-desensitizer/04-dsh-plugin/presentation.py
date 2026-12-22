@@ -1,6 +1,7 @@
 """DSH presentation adapter. Preserve the confirmed UI and export gates."""
 from pathlib import Path
 import re
+import os
 
 
 DATA_AND_AI = """<h2>数据处理与 AI 使用</h2>
@@ -49,6 +50,10 @@ def install(server):
     client = (base / 'client.js').read_text(encoding='utf-8')
     community = client.split('// COMMUNITY-CORE-BEGIN', 1)[1].split('// COMMUNITY-CORE-END', 1)[0]
     script = script.replace("'use strict';", "'use strict';\n" + community, 1)
+    native = (base / 'native-save.js').read_text(encoding='utf-8')
+    channel = os.environ.get('DSH_REDACTOR_NATIVE_CHANNEL', '')
+    if re.fullmatch(r'[a-f0-9]{64}', channel):
+        native = native.replace('__REDACTOR_NATIVE_CHANNEL__', channel)
     original = server.AppHandler._send_html
 
     def send_html(self, body, code=200):
@@ -56,7 +61,7 @@ def install(server):
             body = body.decode('utf-8')
         body = reword_boundaries(body)
         body = body.replace('</head>', '<style>' + css + '</style></head>')
-        body = body.replace('</body>', '<script>' + script + '</script></body>')
+        body = body.replace('</body>', '<script>' + native + '</script><script>' + script + '</script></body>')
         return original(self, body, code)
 
     server.AppHandler._send_html = send_html

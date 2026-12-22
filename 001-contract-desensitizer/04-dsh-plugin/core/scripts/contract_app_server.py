@@ -45,6 +45,7 @@ import contract_sensitive_detector as D
 import contract_review_ext as review_ext
 import contract_pdf_project as pdf_project
 import contract_redaction_policy as Policy
+import contract_review_history as review_history
 from contract_pdf_ui import page as build_pdf_page
 import contract_xlsx as xlsx
 from contract_xlsx_amounts import AmountPlan
@@ -332,6 +333,7 @@ def _pdf_jobs_active(sids) -> bool:
 PLAINTEXT_SUFFIXES = (".docx", ".pdf", ".txt", ".md", ".xlsx")
 _SID_RE_CLEAN = re.compile(r"^[0-9a-f]{12}$")
 _PDF_STATE_TEMP_RE = re.compile(r"^pdf-project\.json\.\d+\.\d+\.[0-9a-f]{32}\.tmp$")
+_APPLY_STAGE_RE = re.compile(r"^\.apply-[0-9a-f]{32}$")
 RETENTION_ENV = "CONTRACT_DESENSITIZER_RETENTION_DAYS"
 
 
@@ -341,6 +343,8 @@ def _session_has_sensitive_files(sess: str) -> bool:
     try:
         for name in os.listdir(sess):
             path = os.path.join(sess, name)
+            if os.path.isdir(path) and _APPLY_STAGE_RE.fullmatch(name):
+                return True
             if os.path.isfile(path) and (
                     os.path.splitext(name)[1].lower() in PLAINTEXT_SUFFIXES
                     or name.lower().endswith(".mapping.json")
@@ -384,6 +388,13 @@ def purge_plaintext(work_dir: str, sid: str) -> Tuple[bool, str, int]:
         return False, "无法读取会话目录", removed
     for fn in entries:
         fp = os.path.join(sess, fn)
+        if os.path.isdir(fp) and _APPLY_STAGE_RE.fullmatch(fn):
+            try:
+                shutil.rmtree(fp)
+                removed += 1
+            except OSError:
+                errors.append("未完成导出的恢复材料")
+            continue
         sensitive = (os.path.splitext(fn)[1].lower() in PLAINTEXT_SUFFIXES
                      or fn.lower().endswith(".mapping.json")
                      or fn.lower().endswith(".redaction.log")
@@ -414,6 +425,11 @@ def purge_plaintext(work_dir: str, sid: str) -> Tuple[bool, str, int]:
                 errors.append(fn)
     if errors:
         return False, "部分明文材料未能删除（%d项）" % len(errors), removed
+    try:
+        with open(os.path.join(sess, review_history.PRIVATE_CLEARED), "w", encoding="utf-8") as marker:
+            marker.write(datetime.now().astimezone().isoformat(timespec="seconds"))
+    except OSError:
+        return False, "明文已清理，但清理状态未能保存", removed
     return True, "", removed
 
 
@@ -490,6 +506,7 @@ from contract_app_ui import (          # noqa: E402
     build_review_page,
     build_expired_page,
     build_history_page,
+    build_history_detail_page,
     loading_doc,
     FAVICON_SVG,
 )
@@ -1371,6 +1388,9 @@ class AppHandler(BaseHTTPRequestHandler):
                     elif "_脱敏" in fn:
                         files.append(("脱敏稿", fn))
                         redacted = True
+                    elif fn.endswith(".xlsx") and fn.startswith(("脱敏工作簿-", "演示金额-脱敏工作簿-")):
+                        files.append(("脱敏稿", fn))
+                        redacted = True
                     elif fn == "脱敏文书-001.pdf" and (is_pdf_project or pdf_purged):
                         files.append(("脱敏稿", fn))
                         redacted = True
@@ -1673,6 +1693,24 @@ class AppHandler(BaseHTTPRequestHandler):
                 return
             self._send_html(build_review_page(sid, info))
             return
+        m = re.fullmatch(r"/history/detail/([0-9a-f]{12})", path)
+        if m:
+            sid = m.group(1)
+            try:
+                folder = review_history.session(self.state.work_dir, sid)
+            except ValueError:
+                self._send_html(build_expired_page(), 404)
+                return
+            try:
+                history = review_history.load(self.state.work_dir, sid)
+                exports = history.get("exports") or []
+                data = {"sid": sid, "history": history,
+                        "filename": exports[-1].get("filename") if exports else self._hist_origin_name(str(folder))}
+                page = build_history_detail_page(data)
+            except (OSError, ValueError, TypeError, KeyError, AttributeError):
+                page = build_history_detail_page({"sid": sid, "error": True})
+            self._send_html(page)
+            return
         if path == "/history":
             self._send_html(build_history_page(self._history_data()))
             return
@@ -1834,12 +1872,22 @@ class AppHandler(BaseHTTPRequestHandler):
             with open(staged, "xb") as dest:
                 dest.write(result)
             os.replace(staged, os.path.join(out, name))
-        except OSError as exc:
+            review_history.append(self.state.work_dir, sid,
+                review_history.excel(info, request, plan.preview() if plan is not None else None),
+                os.path.join(out, name))
+        except (OSError, ValueError) as exc:
             try:
                 os.remove(staged)
             except OSError:
                 pass
-            self._send_json(file_failure(exc, saving=True, stage="保存脱敏 Excel").payload(), 500)
+            try:
+                os.remove(os.path.join(out, name))
+            except OSError:
+                pass
+            failure = (file_failure(exc, saving=True, stage="保存脱敏 Excel 和选项记录") if isinstance(exc, OSError)
+                       else ExportFailure("EXPORT_HISTORY_WRITE_FAILED", "当次选项记录未能保存。",
+                           "请保留本地资料，确认记录目录可写后重试。", stage="保存脱敏选项"))
+            self._send_json(failure.payload(), 500)
             return
         self._send_json({"ok": True, "url": f"/download/{sid}/{urllib.parse.quote(name)}"})
 
@@ -2839,6 +2887,7 @@ class AppHandler(BaseHTTPRequestHandler):
                 return
             saving = False
             committed_artifacts = []
+            previous_artifacts = {}
             try:
                 # 注：含占位符的文件 = 已被脱敏过，二次脱敏会再次写出 placeholder
                 # 避免重叠加：在该文件下不再生成新的 mapping（直接复用上一次）
@@ -2935,7 +2984,23 @@ class AppHandler(BaseHTTPRequestHandler):
                         shutil.copyfile(r["log"], staged_log_path)
                     log_dst = os.path.join(out_dir, output_name + ".redaction.log")
 
+                snapshot = review_history.document(info,
+                    dict(req, enabled_types=enabled_types, items=enabled_items), r)
+                # 先验证旧记录；快照写入失败时恢复本次可能覆盖的上一份产物。
+                try:
+                    review_history.load(self.state.work_dir, sid)
+                except (OSError, ValueError) as exc:
+                    raise ExportFailure("EXPORT_HISTORY_WRITE_FAILED", "已有选项记录无法读取，未覆盖旧产物。",
+                        "请保留本地资料并反馈此提示。", stage="读取脱敏选项") from exc
                 saving = True
+                for target in (out_path, out_path + ".mapping.json", out_path + ".redaction.log"):
+                    if os.path.isfile(target):
+                        backup = os.path.join(stage_dir, ".previous-" + uuid.uuid4().hex)
+                        try:
+                            os.link(target, backup)
+                        except OSError:
+                            shutil.copy2(target, backup)
+                        previous_artifacts[target] = backup
                 os.replace(staged_out_path, out_path)
                 committed_artifacts.append(out_path)
                 if mapping_dst:
@@ -2947,14 +3012,29 @@ class AppHandler(BaseHTTPRequestHandler):
                 if log_dst:
                     os.replace(staged_log_path, log_dst)
                     committed_artifacts.append(log_dst)
+                try:
+                    review_history.append(self.state.work_dir, sid, snapshot, out_path)
+                except (OSError, ValueError) as exc:
+                    raise ExportFailure("EXPORT_HISTORY_WRITE_FAILED", "当次选项记录未能保存。",
+                        "请保留本地资料，确认记录目录可写后重试。", stage="保存脱敏选项") from exc
             except Exception as exc:
                 for artifact in committed_artifacts:
                     try:
                         os.unlink(artifact)
                     except OSError:
                         pass
-                shutil.rmtree(stage_dir, ignore_errors=True)
-                if isinstance(exc, ExportFailure):
+                restore_failed = False
+                for target, backup in previous_artifacts.items():
+                    try:
+                        os.replace(backup, target)
+                    except OSError:
+                        restore_failed = True
+                if not restore_failed:
+                    shutil.rmtree(stage_dir, ignore_errors=True)
+                if restore_failed:
+                    failure = ExportFailure("EXPORT_ROLLBACK_FAILED", "本次导出失败，旧产物未能完整恢复。",
+                        "请保留项目目录内的恢复材料并反馈此提示。", stage="恢复上一份产物")
+                elif isinstance(exc, ExportFailure):
                     failure = exc
                 elif isinstance(exc, OSError):
                     failure = file_failure(exc, saving=saving or getattr(exc, "filename", None) == staged_out_path)
@@ -2974,8 +3054,9 @@ class AppHandler(BaseHTTPRequestHandler):
                 payload = failure.payload()
                 payload["issues"] = [{"code": failure.code, "severity": "blocking", "stage": "generate",
                                       "resolution_actions": [failure.advice]}]
-                self._send_json(payload, 409 if isinstance(exc, ExportFailure) or
-                                failure.code == "EXPORT_NO_REPLACEMENTS_ACK_REQUIRED" else 500)
+                status = (500 if failure.code in {"EXPORT_HISTORY_WRITE_FAILED", "EXPORT_ROLLBACK_FAILED"} else
+                          409 if isinstance(exc, ExportFailure) or failure.code == "EXPORT_NO_REPLACEMENTS_ACK_REQUIRED" else 500)
+                self._send_json(payload, status)
                 return
             shutil.rmtree(stage_dir, ignore_errors=True)
 

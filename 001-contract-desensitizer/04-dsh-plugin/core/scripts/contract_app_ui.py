@@ -319,6 +319,16 @@ h3{font-size:13px;font-weight:600;margin:0}
 .chip.off{opacity:.42;background:var(--surface-2)}
 .chip.partial{border-style:dashed;opacity:.78}
 .chip.off .cnt{text-decoration:line-through}
+.type-group{display:flex;flex-direction:column;gap:6px;min-width:0;max-width:100%}
+.type-group.expanded{flex-basis:100%;width:100%}.type-head{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.type-items{border:1px solid var(--line);border-radius:9px;padding:10px;background:#fff;overflow-wrap:anywhere}
+.type-value{border-top:1px solid var(--line-soft);padding:8px 0}.type-value:first-of-type{border-top:0}
+.type-item{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:5px 0;font-size:13px}
+.type-item label{display:flex;gap:7px;align-items:center;min-width:0;flex:1}.type-item input{flex:none}
+.type-item .muted{font-size:12px}.history-choices{width:100%;border-collapse:collapse;font-size:13px}
+.history-choices th,.history-choices td{padding:8px;border:1px solid var(--line);text-align:left;vertical-align:top;white-space:pre-wrap;overflow-wrap:anywhere}
+.history-scroll{overflow-x:auto}.history-export{margin:12px 0;border:1px solid var(--line);padding:12px;border-radius:9px}
+.history-export summary{cursor:pointer;font-weight:600}
 
 /* ------------------------------------------- 自选字段入口
    只保留一处：类型面板末尾的虚线芯片（＋ 添加自选字段）。
@@ -1316,9 +1326,10 @@ __LOOKS_REDACTED_NOTICE__
     <label class="chk locked" title="脱敏文件为必选项"><input type="checkbox" id="optDoc" checked disabled><span>脱敏文件 <b>*.__OUTPUT_EXT__</b></span></label>
     <label class="chk" id="jsonWrap" title="映射文件含可还原的原文，默认不下载；下载前会再次要求确认。"><input type="checkbox" id="optJson"><span>下载JSON格式的映射文件（*.mapping.json）</span></label>
     <button type="button" class="btn sm ghost" id="pickDir" title="选择一个文件夹后，将所勾选的文件保存进去">选择保存文件夹…</button>
-    <span class="folder" id="dirState">未选文件夹 → 按浏览器下载设置保存</span>
+    <button type="button" class="btn sm ghost" id="resetDir" hidden>使用默认位置</button>
+    <span class="folder" id="dirState" role="status" aria-live="polite">未选文件夹 → 按浏览器下载设置保存</span>
   </div>
-  <div class="stat" style="margin-top:7px">浏览器可能询问保存位置；否则按您在浏览器中设置的下载位置保存。输出文件名沿用源文件名，请检查文件名并在含敏感信息时自行修改。</div>
+  <div class="stat" id="saveLocationHelp" style="margin-top:7px">浏览器可能询问保存位置；否则按您在浏览器中设置的下载位置保存。输出文件名沿用源文件名，请检查文件名并在含敏感信息时自行修改。</div>
   <div class="stat" id="mappingSaveHelp" style="margin-top:7px">JSON格式的映射文件（*.mapping.json）仅在有替换记录且脱敏成功后生成，含原文且不嵌入脱敏DOCX。默认不下载；勾选后会在下载前再次确认，拒绝确认不影响脱敏文书保存。成功结果区和历史页的另存入口也会要求确认。导出失败时不会显示本次文件的另存入口。映射文件请单独保管，不要随脱敏文档外发。</div>
   <div id="result" class="result"></div>
 </div>
@@ -1510,7 +1521,77 @@ document.getElementById('addTerm').addEventListener('click',function(){
 });
 renderTerms();
 
+var expandedTypes = new Set();
+function typeEntries(type){
+  var entries=[];
+  DATA.blocks.forEach(function(b,bi){(b.marks||[]).forEach(function(m,mi){
+    if(m.t!==type)return;
+    var rawComment=commentMode==='preserve_unredacted'&&String(b.kind||'').indexOf('comment_')===0;
+    entries.push({key:bi+':'+mi,text:b.text.slice(m.s-b.start,m.e-b.start),
+      loc:b.loc||('段落 '+(bi+1)),bi:bi,mi:mi,low:isLow(m),
+      blocked:m.rewrite_blocked||rawComment,
+      reason:m.rewrite_block_reason||(rawComment?'批注设为原样保留':'' )});
+  });});
+  externalTargets.forEach(function(m,i){if(m.type===type)entries.push({key:'external:'+i,
+    text:m.display_text,loc:'外部超链接目标',externalIndex:i,low:isLow(m),
+    blocked:externalRelationshipAction!=='preserve',reason:'外部链接设为移除'});});
+  return entries;
+}
+function typeItemSelected(entry){return !entry.blocked&&!!itemEnabled.get(entry.key);}
+function reviewSelectionSummary(){
+  var total=0,types=new Set();
+  DATA.blocks.forEach(function(b,bi){
+    if(commentMode==='preserve_unredacted'&&String(b.kind||'').indexOf('comment_')===0)return;
+    (b.marks||[]).forEach(function(m,mi){if(!m.rewrite_blocked&&itemEnabled.get(bi+':'+mi)){total++;types.add(m.t);}});
+  });
+  if(externalRelationshipAction==='preserve')externalTargets.forEach(function(m,i){
+    if(itemEnabled.get('external:'+i)){total++;types.add(m.type);}
+  });
+  return {total:total,types:types.size};
+}
+function focusTypeItem(entry){
+  var target=entry.externalIndex!=null?
+    document.querySelector('[data-external-index="'+entry.externalIndex+'"]'):
+    document.querySelector('#left [data-bk="'+entry.bi+'"][data-mi="'+entry.mi+'"]');
+  if(!target&&entry.bi!=null)target=document.querySelector('#left [data-review-block="'+entry.bi+'"]');
+  if(target){target.scrollIntoView({block:'center',behavior:'smooth'});target.tabIndex=-1;target.focus({preventScroll:true});}
+}
+function renderTypeItems(host,entries){
+  var groups=new Map();
+  entries.forEach(function(entry){var group=groups.get(entry.text)||[];group.push(entry);groups.set(entry.text,group);});
+  var count=document.createElement('p');count.className='muted';
+  count.textContent='共 '+entries.length+' 处 · '+groups.size+' 项不同文本 · 已选 '+entries.filter(typeItemSelected).length+' 处';
+  host.appendChild(count);
+  groups.forEach(function(group,value){
+    var box=document.createElement('div');box.className='type-value';box.dataset.value=value;
+    var title=document.createElement('strong');title.textContent=value+' · '+group.length+' 处';box.appendChild(title);
+    var changeable=group.filter(function(entry){return !entry.blocked;});
+    if(changeable.length>1){
+      var batch=document.createElement('button');batch.type='button';batch.className='btn sm ghost';
+      var restore=changeable.every(function(entry){return !typeItemSelected(entry);});
+      batch.textContent=(restore?'恢复':'取消')+'本文同值 '+changeable.length+' 处';
+      batch.addEventListener('click',function(){changeable.forEach(function(entry){setItemOverride(entry.key,restore);});render();});
+      box.appendChild(batch);
+    }
+    group.forEach(function(entry){
+      var row=document.createElement('div');row.className='type-item';row.dataset.reviewKey=entry.key;
+      var label=document.createElement('label'),cb=document.createElement('input');cb.type='checkbox';
+      cb.checked=typeItemSelected(entry);cb.disabled=!!entry.blocked;
+      cb.setAttribute('aria-label','处理'+entry.text+'，'+entry.loc);
+      cb.addEventListener('change',function(){setItemOverride(entry.key,cb.checked);render();
+        var replacement=document.querySelector('[data-review-key="'+entry.key+'"] input');
+        if(replacement)replacement.focus({preventScroll:true});});
+      var text=document.createElement('span');text.textContent=entry.loc+(entry.low?' · 把握较低':'')+
+        (entry.blocked?' · '+entry.reason:'');label.append(cb,text);row.appendChild(label);
+      var locate=document.createElement('button');locate.type='button';locate.className='btn sm ghost';locate.textContent='定位原文';
+      locate.disabled=entry.externalIndex!=null&&entry.blocked;
+      locate.addEventListener('click',function(){focusTypeItem(entry);});row.appendChild(locate);box.appendChild(row);
+    });
+    host.appendChild(box);
+  });
+}
 function renderTypes(){
+  var panel=document.querySelector('.types-card'),scrollTop=panel?panel.scrollTop:0;
   var box=document.getElementById('types'); box.innerHTML='';
   var cats={};
   DATA.types.forEach(function(t){ (cats[t.cat]=cats[t.cat]||[]).push(t); });
@@ -1522,6 +1603,7 @@ function renderTypes(){
     var d=document.createElement('div'); d.className='cat'; d.textContent=cat; box.appendChild(d);
     var wrap=document.createElement('div'); wrap.className='chips';
     list.slice().sort(function(a,b){ return rank[a.sev]-rank[b.sev]; }).forEach(function(t){
+      var entries=typeEntries(t.id),selected=entries.filter(typeItemSelected).length;
       var on = enabled.has(t.id);
       var hasException=!on&&Array.from(itemEnabled.entries()).some(function(entry){
         if(!entry[1])return false;
@@ -1530,23 +1612,38 @@ function renderTypes(){
         var parts=key.split(':');var mark=(DATA.blocks[Number(parts[0])].marks||[])[Number(parts[1])];return mark&&mark.t===t.id;
       });
       var c=document.createElement('label');
-      c.className='chip'+(on?' on':' off')+(hasException?' partial':'');
+      c.className='chip'+(on?' on':' off')+(hasException||(selected>0&&selected<entries.length)?' partial':'');
       c.title=hasException?'类型默认关闭，仍有单处恢复':'按类型默认处理';
       c.setAttribute('data-sev',t.sev);
       c.innerHTML='<input type="checkbox" '+(on?'checked':'')+'>'+
         '<span class="dot" style="background:'+({high:'#e5484d',medium:'#dd9207',low:'#0d9bc0'}[t.sev]||'#94a3b8')+'"></span>'+
-        esc(t.label)+' <span class="cnt">'+t.count+'</span>';
+        esc(t.label)+' <span class="cnt">'+selected+'/'+entries.length+' 处</span>';
+      c.querySelector('input').indeterminate=selected>0&&selected<entries.length;
       c.querySelector('input').addEventListener('change',function(ev){
         if(ev.target.checked) enabled.add(t.id); else enabled.delete(t.id);
         setTypeItems(t.id,ev.target.checked);
         render();
       });
-      wrap.appendChild(c);
+      var group=document.createElement('div');group.className='type-group'+(expandedTypes.has(t.id)?' expanded':'');
+      var head=document.createElement('div');head.className='type-head';head.appendChild(c);
+      var disclose=document.createElement('button');disclose.type='button';disclose.className='btn sm ghost';
+      disclose.dataset.typeDetails=t.id;disclose.textContent=expandedTypes.has(t.id)?'收起明细':'展开明细';
+      disclose.setAttribute('aria-expanded',String(expandedTypes.has(t.id)));
+      disclose.setAttribute('aria-label',t.label+'明细');
+      disclose.addEventListener('click',function(){
+        if(expandedTypes.has(t.id))expandedTypes.delete(t.id);else expandedTypes.add(t.id);
+        renderTypes();
+      });head.appendChild(disclose);group.appendChild(head);
+      if(expandedTypes.has(t.id)){
+        var details=document.createElement('div');details.className='type-items';renderTypeItems(details,entries);group.appendChild(details);
+      }
+      wrap.appendChild(group);
       visible++;
     });
     box.appendChild(wrap);
   });
-  document.getElementById('toggleTypes').textContent='识别类型：已选 '+enabled.size+' 类 ▾';
+  document.getElementById('toggleTypes').textContent='识别类型：已选 '+reviewSelectionSummary().types+' 类 ▾';
+  if(panel)panel.scrollTop=scrollTop;
 }
 
 function renderExternalTargets(){
@@ -1590,6 +1687,7 @@ function render(){
     var ms=ms0.slice().sort(function(a,c){return a.s-c.s;});
     var pos=0,L='',R='';
     ms.forEach(function(m,mi){
+      mi=ms0.indexOf(m); // 同一实体的多处结果可能打乱位置顺序，选择键必须沿用原数组序号。
       m.bk=bi; m.mi=mi;
       var ls=m.s-b.start, le=m.e-b.start;
       if(ls<pos||ls<0) return;
@@ -1610,7 +1708,7 @@ function render(){
       pos=le;
     });
     L+=esc(b.text.slice(pos)); R+=esc(b.text.slice(pos));
-    left.push('<div class="blk">'+head+(L||'&nbsp;')+'</div>');
+    left.push('<div class="blk" data-review-block="'+bi+'">'+head+(L||'&nbsp;')+'</div>');
     right.push('<div class="blk">'+head+(R||'&nbsp;')+'</div>');
   });
   var lEl=document.getElementById('left'), rEl=document.getElementById('right');
@@ -1631,7 +1729,8 @@ function render(){
       setItemOverride(el.getAttribute('data-bk')+':'+el.getAttribute('data-mi'),true); render();
     });
   });
-  document.getElementById('stat').innerHTML='将替换 <b>'+n+'</b> 处 · 生效类型 <b>'+enabled.size+'</b> 类';
+  var selectionSummary=reviewSelectionSummary();
+  document.getElementById('stat').innerHTML='将替换 <b>'+selectionSummary.total+'</b> 处 · 生效类型 <b>'+selectionSummary.types+'</b> 类';
   renderLow();
 }
 
@@ -1776,15 +1875,45 @@ document.getElementById('resetMarks').addEventListener('click',function(){
 var dirHandle = null;
 var pickBtn = document.getElementById('pickDir');
 var dirStateEl = document.getElementById('dirState');
-var FSA_OK = !!(window && window.showDirectoryPicker);
+var resetDirBtn = document.getElementById('resetDir');
+var nativeDirectory = null;
+var FSA_OK = typeof window.showDirectoryPicker === 'function';
 
-if(!FSA_OK){
-  pickBtn.disabled = true;
-  pickBtn.textContent = '当前浏览器不支持选文件夹';
-  pickBtn.title = '将按浏览器中设置的下载位置保存；浏览器也可能询问保存位置';
+function showNativeDirectory(info){
+  nativeDirectory=info;
+  pickBtn.disabled=false;
+  pickBtn.textContent=info.selected?'更换保存文件夹…':'选择保存文件夹…';
+  pickBtn.title='浏览本机文件夹并选择保存位置，也可手动输入路径';
+  resetDirBtn.hidden=!info.selected;
+  dirStateEl.className='folder'+(info.selected?' on':'');
+  dirStateEl.textContent=(info.cancelled?'已取消选择，继续使用':'')+(info.selected?'保存文件夹：':'默认保存位置：')+info.path;
+  var help=document.getElementById('saveLocationHelp');
+  if(help)help.textContent='所选位置在本次工作台中对后续保存生效，取消选择不会改变原位置。同名文件会另存，不覆盖已有文件。请检查文件名并在含敏感信息时自行修改。';
 }
 
+async function refreshDirectorySupport(){
+  if(window.redactorNativeSave){
+    pickBtn.disabled=false;
+    try{showNativeDirectory(await window.redactorNativeSave.status());}
+    catch{dirStateEl.textContent='暂时无法读取保存位置，请重试选择；已生成文件仍在本机历史中。';}
+  }else if(!FSA_OK){
+    pickBtn.disabled=true;
+    pickBtn.textContent='当前页面不支持选文件夹';
+    pickBtn.title='可在浏览器中继续，按浏览器下载设置选择保存位置';
+  }
+}
+window.addEventListener('redactor-native-save-ready',refreshDirectorySupport);
+refreshDirectorySupport();
+
 pickBtn.addEventListener('click', async function(){
+  if(window.redactorNativeSave){
+    pickBtn.disabled=true;pickBtn.textContent='正在选择文件夹…';
+    dirStateEl.textContent='请在下方浏览并选择文件夹；取消会保留原来的保存位置。';
+    try{showNativeDirectory(await window.redactorNativeSave.choose());dirHandle=null;}
+    catch{dirStateEl.textContent='未能选择文件夹，原保存位置仍有效。请重试，或在浏览器中继续。';}
+    finally{pickBtn.disabled=false;pickBtn.textContent=nativeDirectory?.selected?'更换保存文件夹…':'选择保存文件夹…';}
+    return;
+  }
   if(!FSA_OK) return;
   try{
     var h = await window.showDirectoryPicker({id:'contract-redactor-output-v2', mode:'readwrite', startIn:'downloads'});
@@ -1795,14 +1924,26 @@ pickBtn.addEventListener('click', async function(){
     dirStateEl.className = 'folder on';
     dirStateEl.innerHTML = '已选择文件夹：<code>' + esc(h.name) + '</code>（仅保存所勾选的文件）';
     pickBtn.textContent = '更换文件夹…';
+    resetDirBtn.hidden=false;
   }catch(e){
     if(e&&e.name==='AbortError') return;
     dirHandle=null;
+    resetDirBtn.hidden=true;pickBtn.textContent='选择保存文件夹…';
     dirStateEl.className='folder';
     dirStateEl.textContent=(e&&(e.name==='NotAllowedError'||e.name==='SecurityError'))
       ? '浏览器拒绝访问此文件夹（可能包含系统文件或受系统保护）。请选择“下载”或“桌面”等普通文件夹；也可取消选择，文件将按浏览器下载设置保存。'
       : '无法选择保存文件夹，将按浏览器下载设置保存。';
   }
+});
+
+resetDirBtn.addEventListener('click',async function(){
+  if(window.redactorNativeSave){
+    try{showNativeDirectory(await window.redactorNativeSave.reset());}
+    catch{dirStateEl.textContent='未能恢复默认位置，请重试。';}
+    return;
+  }
+  dirHandle=null;resetDirBtn.hidden=true;pickBtn.textContent='选择保存文件夹…';
+  dirStateEl.className='folder';dirStateEl.textContent='未选文件夹 → 按浏览器下载设置保存';
 });
 
 function sleep(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
@@ -1853,6 +1994,16 @@ async function saveOutputs(j){
     }else{
       document.getElementById('optJson').checked=false;
     }
+  }
+
+  if(window.redactorNativeSave){
+    var nativeFiles=[], nativeFolder='';
+    for(var ni=0;ni<jobs.length;ni++){
+      var nativeResult=await window.redactorNativeSave.save(jobs[ni].url);
+      nativeFolder=nativeResult.folder;
+      nativeFiles.push({name:nativeResult.name,size:0,how:'native'});
+    }
+    return {folder:nativeFolder,files:nativeFiles,degraded:false};
   }
 
   if(dirHandle){
@@ -2294,7 +2445,7 @@ HISTORY_BODY = r"""
 </div>
 
 <div class="card" style="margin-bottom:12px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap">
-  <span class="muted">“清理全部明文”会按当前规则尝试清理<strong>工具数据目录中</strong>各会话记录的上传文书副本、PDF私有缓存和项目状态，以及符合当前命名规则的映射、处理日志和临时PDF文件。已完成的脱敏稿会保留。<strong>电脑原位置上的源文件、浏览器下载或用户另存的文件、案件/项目自选规则及会话目录外的文件不受影响</strong>；名为<code>mapping.json</code>等不符合规则的映射也可能保留。有PDF正在处理时，清理请求会被拒绝。<strong>单条记录旁的“删除”会尝试删除该条记录对应的会话目录</strong>；若删除失败，页面会提示错误。</span>
+  <span class="muted">“清理全部明文”会按当前规则尝试清理<strong>工具数据目录中</strong>各会话记录的上传文书副本、PDF私有缓存、当时选项快照、未完成导出的恢复材料和项目状态，以及符合当前命名规则的映射、处理日志和临时PDF文件。已完成的脱敏稿会保留。<strong>电脑原位置上的源文件、浏览器下载或用户另存的文件、案件/项目自选规则及会话目录外的文件不受影响</strong>；名为<code>mapping.json</code>等不符合规则的映射也可能保留。有PDF正在处理时，清理请求会被拒绝。<strong>单条记录旁的“删除”会尝试删除该条记录对应的会话目录</strong>；若删除失败，页面会提示错误。</span>
   <button id="clear-private" class="btn sm warn" type="button" onclick="clearPlaintext()">清理全部明文</button>
 </div>
 
@@ -2446,7 +2597,7 @@ def _hist_rows(rows) -> str:
             bits.append("本次运行内")
         bits.append("会话 " + sid)
         bits.append(_fmt_size(r.get("size") or 0))
-        acts = []
+        acts = ['<a class="btn sm" href="/history/detail/%s" title="查看当时的脱敏选项">查看详情</a>' % sid]
         if r.get("revision_blocked"):
             acts.append('<span class="pill ghost">含未处理修订，导出已拦截</span>')
         elif r.get("pdf_purged"):
@@ -2471,6 +2622,77 @@ def _hist_rows(rows) -> str:
             '</div>' % (name, name, " · ".join(bits), "".join(acts))
         )
     return "".join(out)
+
+
+def build_history_detail_page(data: Dict[str, Any]) -> bytes:
+    history = data.get("history") or {}
+    exports = history.get("exports") or []
+    parts = ['<div class="card"><a class="btn sm ghost" href="/history">返回历史记录</a>',
+             '<h1>当时的脱敏选项</h1><p>%s</p>' % esc(data.get("filename") or "本机记录"),
+             '<p class="muted">只读回看成功导出时保存的选择；不会重新识别或修改文件。下载文件以历史列表当前留存版本为准。</p>']
+    if data.get("error"):
+        parts.append('<p class="alert warn">选项记录无法读取，请保留本地资料后重试。</p>')
+    elif not exports:
+        message = ('原件或明文已清理，当时的选项快照也已清理。现有脱敏产物仍可从历史列表下载。'
+                   if history.get("cleared") or data.get("cleared") else
+                   '未保存当时的选项。旧记录或尚未成功导出的记录没有选项快照；仍可查看已有产物。')
+        parts.append('<p class="alert info">%s</p>' % message)
+    option_names = {"policy": "处理策略", "comment_mode": "批注处理", "revision_mode": "修订处理",
+                    "external_relationship_action": "外部链接", "amount_mode": "金额脱敏并保留公式"}
+    option_values = {"privacy_first": "隐藏金额、日期", "preserve_transaction": "保留金额、日期",
+                     "redact_preserve": "保留并脱敏", "preserve_unredacted": "原样保留",
+                     "remove_all": "全部移除", "require_resolved": "先处理修订",
+                     "passthrough_unverified": "按原文保留", "remove": "移除", "preserve": "保留"}
+    for index, entry in enumerate(reversed(exports)):
+        outcome = entry.get("outcome") or {}
+        summary = '%s · %s · 处理%s处，跳过%s处' % (
+            entry.get("when", "时间未记录"), entry.get("output_name", "导出文件"),
+            outcome.get("applied", 0), outcome.get("skipped", 0))
+        parts.append('<details class="history-export"%s><summary>%s</summary>' %
+                     (' open' if index == 0 else '', esc(summary)))
+        options = []
+        for key, value in (entry.get("options") or {}).items():
+            if key in {"comment_mode", "revision_mode", "external_relationship_action"} and entry.get("format") != ".docx":
+                continue
+            if key in option_names:
+                label = ("开启" if value else "关闭") if isinstance(value, bool) else option_values.get(str(value), str(value))
+                options.append(esc(option_names[key]) + '：' + esc(str(label or "未记录")))
+        parts.append('<p>%s</p>' % '；'.join(options))
+        type_rows = entry.get("types") or []
+        if type_rows:
+            parts.append('<p>类型默认：%s</p>' % '；'.join(
+                esc(str(row.get("label", row.get("id", "")))) + '（' +
+                ("开启" if row.get("enabled") is True else "关闭" if row.get("enabled") is False else "未记录") + '）'
+                for row in type_rows))
+        terms = entry.get("custom_terms") or []
+        if terms:
+            parts.append('<h3>当时的自选字段</h3><ul>')
+            for term in terms:
+                parts.append('<li>%s：%s（%s）</li>' % (esc(str(term.get("label", ""))),
+                    esc('、'.join(str(v) for v in term.get("values", []))),
+                    "本案沿用" if term.get("scope") == "case" else "仅本文"))
+            parts.append('</ul>')
+        else:
+            parts.append('<p class="muted">未使用自选字段。</p>')
+        groups = {}
+        for row in entry.get("choices") or []:
+            groups.setdefault(row.get("label") or row.get("type") or "识别结果", []).append(row)
+        for label, rows in groups.items():
+            parts.append('<details open><summary>%s · %d处</summary><div class="history-scroll">'
+                         '<table class="history-choices"><thead><tr><th>识别内容</th><th>位置</th>'
+                         '<th>当次选择</th><th>导出结果</th></tr></thead><tbody>' % (esc(str(label)), len(rows)))
+            for row in rows:
+                replacement = (' → ' + str(row["replacement"])) if row.get("replacement") else ''
+                parts.append('<tr><td>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>' % (
+                    esc(str(row.get("value", "")) + replacement), esc(str(row.get("location", ""))),
+                    "处理" if row.get("selected") else "保留／不选", esc(str(row.get("result", "未记录")))))
+            parts.append('</tbody></table></div></details>')
+        locations = (entry.get("options") or {}).get("amount_locations") or []
+        if locations:
+            parts.append('<p>金额处理及联动位置：%s</p>' % esc('、'.join('!'.join(row) for row in locations)))
+        parts.append('</details>')
+    parts.append('</div>')
+    return html_doc("历史脱敏选项", ''.join(parts))
 
 
 def build_history_page(data: Dict[str, Any]) -> bytes:

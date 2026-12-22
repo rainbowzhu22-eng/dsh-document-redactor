@@ -1565,6 +1565,7 @@ class ScanContext:
     # 原始块列表（与 text 同序）。表格感知识别（TableAmountDetector）靠它拿列对齐信息；
     # 用 txt/pdf 路径时可为空，此时表格感知检测器自动退化为不产出。
     blocks: List[Any] = field(default_factory=list)
+    file_type: str = ""
 
     def before(self, start: int, n: int = 40) -> str:
         return self.text[max(0, start - n):start]
@@ -1898,9 +1899,78 @@ ROLE_WORDS = (
     "应当", "应向", "应为", "已将", "将于", "并于", "需于", "应自", "应就",
 )
 _NAME_CUE_RE = re.compile(r"身份证|证件号|联系电话|手机号|电话|邮箱|住址|联系方式|先生|女士|工号|员工|护照|项目|产品|商务|内容|法务|财务|运营|客户|艺人|代言|对接|联系|渠道|邮箱|项目群|企业微信|项目负责人|产品负责人|业务负责人|商务负责人|内容负责人|法务负责人|艺人商务|舆情值班")
+_LITIGATION_PARTY_ROLES = ("被上诉人", "上诉人", "原告", "被告", "第三人")
+_COURT_SIGNATURE_ROLES = ("代理审判员", "审判长", "审判员", "书记员")
 _NAME_REPEAT_CONTEXT_PREFIXES = tuple(sorted(
-    set(_STRONG_NO_COLON_NAME_LABELS) | set(_PARTY_LABELS), key=len, reverse=True
+    set(_STRONG_NO_COLON_NAME_LABELS) | set(_PARTY_LABELS) |
+    set(_LITIGATION_PARTY_ROLES) | set(_COURT_SIGNATURE_ROLES),
+    key=len, reverse=True
 ))
+# 只在明确的落款称谓后容忍水平排版空格，不能全局去空格或跨行拼接。
+# 匹配区间仍包含姓名内部的原始空格，供 Word 改写和 PDF 坐标定位使用。
+_COURT_SIGNATURE_ROLE_PATTERN = "|".join(
+    r"[^\S\r\n]{0,12}".join(map(re.escape, role))
+    for role in _COURT_SIGNATURE_ROLES
+)
+_COURT_SIGNATURE_NAME_RE = re.compile(
+    r"(?<![\u4e00-\u9fff])(?P<label>" + _COURT_SIGNATURE_ROLE_PATTERN + r")"
+    r"[^\S\r\n]{0,32}[：:＝=]?[^\S\r\n]{0,32}"
+    r"(?P<raw>[\u4e00-\u9fff](?:[^\S\r\n]{0,12}[\u4e00-\u9fff]){1,3})"
+    r"(?=$|[^\u4e00-\u9fff])"
+)
+_COURT_SIGNATURE_NON_NAME_WORDS = ("程序", "记录", "审判", "书记", "法院")
+
+
+def _iter_court_signature_name_spans(text):
+    """法院落款的称谓和姓名分开识别，返回保留原始空格的姓名区间。"""
+    for hit in _COURT_SIGNATURE_NAME_RE.finditer(text):
+        value = re.sub(r"\s+", "", hit.group("raw"))
+        if (value in NAME_STOPWORDS or
+                any(word in value for word in ROLE_WORDS) or
+                any(word in value for word in _COURT_SIGNATURE_NON_NAME_WORDS)):
+            continue
+        if not (value[0] in SURNAMES or value[:2] in COMPOUND_SURNAMES):
+            continue
+        if value[:2] in COMPOUND_SURNAMES and len(value) < 3:
+            continue
+        start, end = hit.span("raw")
+        yield start, end, value, re.sub(r"\s+", "", hit.group("label"))
+
+
+# 诉讼称谓也出现在连续正文及「上诉人（原审被告）：」字段中。
+# 只在明确称谓之后取有姓氏、右边界或动作词佐证的姓名，不扫描任意中文短词。
+_LITIGATION_PERSON_ACTION_TAILS = (
+    "全程", "代为", "并未", "没有", "认为", "辩称", "诉称", "抗辩", "起诉", "上诉", "申请", "因",
+) + _NAME_ACTION_TAILS
+_LITIGATION_PERSON_NARRATIVE_PREFIXES = ("从未", "从来", "已经", "一直", "尚未", "依法", "曾长期", "长期")
+_LITIGATION_PERSON_ROLE_PATTERN = "|".join(map(re.escape, sorted(
+    _LITIGATION_PARTY_ROLES + _COURT_SIGNATURE_ROLES, key=len, reverse=True
+)))
+_LITIGATION_PERSON_NAME_RE = re.compile(
+    r"(?P<label>" + _LITIGATION_PERSON_ROLE_PATTERN + r")"
+    r"[^\S\r\n]{0,12}(?:[（(](?:原审)?(?:" +
+    "|".join(map(re.escape, _LITIGATION_PARTY_ROLES)) + r")[）)])?"
+    r"[^\S\r\n]{0,12}[：:＝=]?[^\S\r\n]{0,12}"
+    r"(?P<name>" + _SURNAME_PATTERN + r"[\u4e00-\u9fff]{1,2}?)"
+    r"(?=$|[^\u4e00-\u9fff]|" + "|".join(map(re.escape, sorted(
+        set(_LITIGATION_PERSON_ACTION_TAILS) | set(NAME_TAIL_WORDS), key=len, reverse=True
+    ))) + r")"
+)
+
+
+def _iter_litigation_person_name_spans(text):
+    for hit in _LITIGATION_PERSON_NAME_RE.finditer(text):
+        value = hit.group("name")
+        # “从”也是姓氏；“被上诉人从未向上诉人…”不能据角色 + 后续“上诉”截成人名。
+        following = re.sub(r"\s+", "", text[hit.start("name"):hit.end("name") + 8])
+        if following.startswith(_LITIGATION_PERSON_NARRATIVE_PREFIXES):
+            continue
+        if (value in NAME_STOPWORDS or value == "陈述" or
+                any(word in value for word in ROLE_WORDS) or
+                any(word in value for word in _COURT_SIGNATURE_NON_NAME_WORDS)):
+            continue
+        start, end = hit.span("name")
+        yield start, end, value, hit.group("label")
 
 
 _LAWYER_ACTIONS = ("出庭", "提交", "代理", "签署", "表示", "认为", "参加", "发表", "负责")
@@ -2022,6 +2092,20 @@ class PersonNameDetector:
                     # 第一个 run 未命中姓氏/被判为普通词 → 整条放弃（与旧行为一致）；
                     # 后续 run 未命中 → 停下，不再往后找（避免跨过非姓名片段误抓）。
                     break
+        for start, end, value, role in _iter_court_signature_name_spans(text):
+            if not any(item.start <= start and end <= item.end for item in out):
+                out.append(RawMatch(
+                    "PERSON_NAME", start, end, 0.78,
+                    [f"法院落款「{role}」后出现中文人名", "姓氏及姓名边界校验"], value,
+                    {"court_signature_context": True, "label": role, "surname_hit": True},
+                ))
+        for start, end, value, role in _iter_litigation_person_name_spans(text):
+            if not any(item.start <= start and end <= item.end for item in out):
+                out.append(RawMatch(
+                    "PERSON_NAME", start, end, 0.82,
+                    [f"诉讼称谓「{role}」后的中文人名", "姓氏及姓名右边界校验"], value,
+                    {"litigation_person_context": True, "label": role, "surname_hit": True},
+                ))
         for start, end, value in _iter_lawyer_name_spans(text):
             if not any(item.start <= start and end <= item.end for item in out):
                 out.append(RawMatch("PERSON_NAME", start, end, 0.78,
@@ -4024,6 +4108,70 @@ LITIGATION_CASE_PATTERN = (
 )
 
 
+class PdfWrappedCaseNumberDetector:
+    """同页相邻物理行内识别完整案号；不改变全文或原始坐标。"""
+
+    def __init__(self, type_id="CASE_NO"):
+        self.type_id = type_id
+        self.regex = re.compile(LITIGATION_CASE_PATTERN)
+
+    @staticmethod
+    def _adjacent_lines(block, start, end):
+        text = block.text
+        if text[start:end].count("\n") != 1:
+            return False
+        split = text.index("\n", start, end)
+        before = [w for w in block.word_boxes if start <= w.start < split
+                  and text[w.start:w.end].strip()]
+        after = [w for w in block.word_boxes if split < w.start < end
+                 and text[w.start:w.end].strip()]
+        line_start = text.rfind("\n", 0, split) + 1
+        row = [w for w in block.word_boxes if line_start <= w.start < split
+               and text[w.start:w.end].strip()]
+        if not before or not after or not row:
+            return False
+        last = max(before, key=lambda w: w.start)
+        first = min(after, key=lambda w: w.start)
+        row_first = min(row, key=lambda w: w.start)
+        if any(not all(math.isfinite(v) for v in (w.x0, w.top, w.x1, w.bottom)) or
+               w.x1 <= w.x0 or w.bottom <= w.top for w in (last, first, row_first)):
+            return False
+        height = max(last.bottom - last.top, first.bottom - first.top)
+        if not height > 0:
+            return False
+        # 下一行须实际向下且接近前一行左边界，避免把另一栏/另一字段拼进来。
+        return (0 < first.top - last.top <= 3 * height and
+                abs(first.x0 - row_first.x0) <= 2 * height)
+
+    def run(self, ctx: ScanContext) -> List[RawMatch]:
+        if ctx.file_type != "pdf":
+            return []
+        out = []
+        cursor = 0
+        for block in ctx.blocks:
+            nt = NormalizedText(block.text.rstrip("\n"))
+            block_start = ctx.text.find(nt.norm, cursor)
+            if block_start < 0:
+                continue
+            cursor = block_start + len(nt.norm) + 1
+            if not isinstance(block.page, int) or "\n" not in nt.norm:
+                continue
+            indices = [i for i, char in enumerate(nt.norm) if not char.isspace()]
+            compact = "".join(nt.norm[i] for i in indices)
+            for hit in self.regex.finditer(compact):
+                start, end = indices[hit.start()], indices[hit.end() - 1] + 1
+                raw_start, raw_end = nt.to_raw_span(start, end)
+                if not self._adjacent_lines(block, raw_start, raw_end):
+                    continue
+                value = re.sub(r"\s+", "", block.text[raw_start:raw_end])
+                out.append(RawMatch(
+                    self.type_id, block_start + start, block_start + end, 0.94,
+                    ["同一PDF文本块中相邻物理行的完整案号", "保留每段原始文字坐标"],
+                    value, {"cross_line_value": value, "pdf_wrapped_case": True},
+                ))
+        return out
+
+
 def build_detectors(custom_specs: Sequence[RegexSpec] = ()) -> List[Any]:
     specs: List[RegexSpec] = [
         # ---------------- 身份证 ----------------
@@ -4525,6 +4673,8 @@ def build_detectors(custom_specs: Sequence[RegexSpec] = ()) -> List[Any]:
     detectors.append(OrgNameDetector())
     # 表格列对齐的金额识别（列头是「金额/单价/合计」的整列数字）
     detectors.append(TableAmountDetector())
+    case_type = "CASE_NUMBER" if any(s.type_id == "CASE_NUMBER" for s in custom_specs) else "CASE_NO"
+    detectors.append(PdfWrappedCaseNumberDetector(case_type))
     return detectors
 
 
@@ -5116,7 +5266,7 @@ class DetectorEngine:
         full_raw = "\n".join(parts)
 
         nt = NormalizedText(full_raw)
-        ctx = ScanContext(nt, nt.norm, blocks)
+        ctx = ScanContext(nt, nt.norm, blocks, file_type=doc.file_type)
 
         raw_matches: List[RawMatch] = []
         for det in self.detectors:
@@ -5499,6 +5649,10 @@ class DetectorEngine:
         extra: List[RawMatch] = []
         if not confirmed:
             return extra
+        litigation_names = {
+            m.value for m in matches if m.type_id == "PERSON_NAME" and m.confidence >= 0.7
+            and (m.attrs.get("litigation_person_context") or m.attrs.get("court_signature_context"))
+        }
         # 只有「可信的」既有匹配才占位；低分姓名候选不该挡住传播
         blockers = [m for m in matches
                     if not (m.type_id == "PERSON_NAME" and m.confidence < 0.6)]
@@ -5519,8 +5673,11 @@ class DetectorEngine:
                     if before_is_han and after_is_han:
                         before = ctx.text[max(0, i - 16):i]
                         after = ctx.text[end:end + 8]
+                        # PDF 物理换行可落在“上诉／人”之间；仅合并已知角色的上下文，
+                        # 原始姓名区间和列分隔标记均不改动。
+                        role_before = re.sub(r"\s+", "", before)
                         has_role_prefix = any(
-                            before.endswith(prefix) for prefix in _NAME_REPEAT_CONTEXT_PREFIXES
+                            role_before.endswith(prefix) for prefix in _NAME_REPEAT_CONTEXT_PREFIXES
                         )
                         has_honorific = after.startswith(("先生", "女士", "老师", "老師", "律师"))
                         has_role_prefix = has_role_prefix or before.endswith("律师")
@@ -5528,7 +5685,11 @@ class DetectorEngine:
                             before.endswith(("向", "给", "為", "为", "由"))
                             and any(after.startswith(tail) for tail in _NAME_ACTION_TAILS)
                         )
-                        if not (has_role_prefix or has_honorific or has_action_context):
+                        has_litigation_predicate = name in litigation_names and after.startswith(
+                            _LITIGATION_PERSON_ACTION_TAILS
+                        )
+                        if not (has_role_prefix or has_honorific or has_action_context or
+                                has_litigation_predicate):
                             continue
                 extra.append(RawMatch("PERSON_NAME", i, end, 0.72,
                                       ["与已确认姓名一致的另一处出现"], hit.group(0),

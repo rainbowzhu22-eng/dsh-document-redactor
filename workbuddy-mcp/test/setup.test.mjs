@@ -137,7 +137,9 @@ test('formal staging carries accepted engine bytes and fixed-version no-Git conn
   assert.equal(config.command, 'npx');
   assert.deepEqual(config.args, ['--yes', `${staged.config.name}@${staged.config.version}`]);
   assert.equal(config.runtime.version, staged.config.engines.node);
-  assert.equal(Object.keys(staged.baseline.files).length, 48);
+  assert.equal(Object.keys(staged.baseline.files).length, 51);
+  for (const name of ['native-export.js','native-save.js','core/scripts/contract_review_history.py'])
+    assert.ok(staged.baseline.files[name], 'new required runtime member is pinned: '+name);
   for (const [name, digest] of Object.entries(staged.baseline.files))
     assert.equal(createHash('sha256').update(await readFile(join(staged.runtime, 'engine', name))).digest('hex'), digest);
   const pkg = JSON.parse(await readFile(join(staged.runtime, 'package.json')));

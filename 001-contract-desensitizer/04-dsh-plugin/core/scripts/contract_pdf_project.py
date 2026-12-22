@@ -15,12 +15,13 @@ import uuid
 from pathlib import Path
 
 import contract_sensitive_detector as D
+import contract_review_history as review_history
 import contract_review_ext as R
 import contract_redaction_policy as Policy
 from contract_export_errors import ExportFailure, file_failure
 
 SCALE = 2.0
-PDF_BLOCK_VERSION = 9
+PDF_BLOCK_VERSION = 11
 OCR_COLUMN_GAP = 18.0
 LOCKS = {}
 # These thresholds describe separate decisions. Equal initial values do not
@@ -251,7 +252,7 @@ def _empty_ocr_line_stats():
             "incomplete_geometry": 0}
 
 
-def _ocr_blocks(lines, page_no, width, height, stats=None):
+def _ocr_blocks(lines, page_no, width, height, stats=None, *, min_confidence=OCR_LINE_ACCEPT_THRESHOLD):
     blocks = []
     stats = stats if stats is not None else {}
     for key in _empty_ocr_line_stats():
@@ -277,7 +278,7 @@ def _ocr_blocks(lines, page_no, width, height, stats=None):
             if not math.isfinite(confidence):
                 stats["invalid_confidence"] += 1
                 continue
-            if confidence < OCR_LINE_ACCEPT_THRESHOLD:
+            if confidence < min_confidence:
                 stats["low_confidence"] += 1
                 continue
         word_boxes = []
@@ -311,6 +312,62 @@ def _ocr_blocks(lines, page_no, width, height, stats=None):
             stats["incomplete_geometry"] += 1
         blocks.append(block)
     return blocks
+
+
+def _court_signature_ocr_blocks(lines, page_no, width, height):
+    """按同一水平行重建落款称谓，不依赖 OCR 返回的列优先顺序。
+
+    只补充明确法院落款；低分与粗几何原样保留，由既有候选处置门禁处理。
+    不把无坐标行、跨行片段或其他低分全文送入普通自动识别。
+    """
+    fragments = []
+    for block in _ocr_blocks(lines, page_no, width, height, min_confidence=0.0):
+        if block.ocr_confidence is not None and not 0 <= block.ocr_confidence <= 1:
+            continue
+        by_index = {w.start: w for w in block.word_boxes if w.end == w.start + 1}
+        if any(i not in by_index for i, ch in enumerate(block.text) if not ch.isspace()):
+            continue
+        boxes = list(by_index.values())
+        if not boxes or any(not (0 <= w.x0 < w.x1 <= width and
+                                0 <= w.top < w.bottom <= height) for w in boxes):
+            continue
+        bbox = (min(w.x0 for w in boxes), min(w.top for w in boxes),
+                max(w.x1 for w in boxes), max(w.bottom for w in boxes))
+        fragments.append((bbox, block))
+    rows = []
+    for bbox, block in sorted(fragments, key=lambda item: (item[0][1], item[0][0])):
+        row = next((row for row in rows if min(row[0][3], bbox[3]) - max(row[0][1], bbox[1])
+                    >= .6 * min(row[0][3] - row[0][1], bbox[3] - bbox[1])), None)
+        if row is None:
+            rows.append([bbox, [(bbox, block)]])
+        else:
+            row[1].append((bbox, block))
+    out = []
+    for _, fragments in rows:
+        parts, boxes, confidences, geoms = [], [], [], []
+        pos = 0
+        for _, block in sorted(fragments, key=lambda item: item[0][0]):
+            if parts:
+                parts.append(" ")
+                confidences.append(1.0)
+                geoms.append("none")
+                pos += 1
+            parts.append(block.text)
+            boxes.extend(D.WordBox(pos + w.start, pos + w.end, w.x0, w.top, w.x1, w.bottom)
+                         for w in block.word_boxes)
+            confidences.extend(block.ocr_confidences)
+            geoms.extend(block.ocr_geometries)
+            pos += len(block.text)
+        text = "".join(parts)
+        if not list(D._iter_court_signature_name_spans(text)):
+            continue
+        merged = D.Block(text, block_type="page", location=f"第 {page_no} 页 OCR 法院落款",
+                         page=page_no, word_boxes=boxes)
+        merged.ocr_confidences = confidences
+        merged.ocr_geometries = geoms
+        merged.ocr_geometry = "character" if all(g in ("character", "none") for g in geoms) else "unknown"
+        out.append(merged)
+    return out
 
 
 def _join_ocr_lines(blocks, page_no):
@@ -942,6 +999,9 @@ def _suggestions(doc, profile, terms, stored_numbers=None, pages=None,
             value = (occ.get("text") or item["value"]).replace("\r\n", " ").replace("\n", " ")
             if item["type"] == "PERSON_NAME" and not re.search(r"[A-Za-z]", item["value"]):
                 value = re.sub(r"\s+", "", item["value"])
+            elif item["type"] == "CASE_NUMBER" and R.classify_case_number(item["value"]) == "CASE_NUMBER":
+                # 换行与同行的同一案号共用明细值；位置仍取各段真实文字坐标。
+                value = re.sub(r"\s+", "", item["value"])
             bboxes = _range_bboxes(block, start, end, bbox, replaceable)
             erase_bboxes, scope_review = _range_erase_bboxes(
                 block, start, end, bboxes, limits[occ["page"]])
@@ -1101,7 +1161,7 @@ def ocr_lines(root, sid, page_no):
             elif confidence < OCR_REVIEW_THRESHOLD:
                 issues.append("OCR 分值较低，请核对原页")
             if confidence is not None and confidence < OCR_LINE_ACCEPT_THRESHOLD:
-                issues.append("未纳入自动敏感识别")
+                issues.append("低分原行，请同时检查候选清单与原页")
             nonspace = sum(not c.isspace() for c in text)
             if not isinstance(boxes, list) or len(boxes) != len(text) or len(valid) < nonspace:
                 issues.append("坐标不完整，可能未纳入自动识别")
@@ -1229,6 +1289,9 @@ def process(root, sid, generation=None, is_current=None, cancel=None):
                     page_state["error"] = str(exc)[:240]
                     page_state["dropped_lines"] = 0
                     page_state["ocr_line_stats"] = page_line_stats
+            # 落款可能被 OCR 按列返回，且低分姓名不能直接丢弃。
+            page_blocks.extend(_court_signature_ocr_blocks(
+                lines, page_no, image.width / SCALE, image.height / SCALE))
             # 诊断只保存在本机会话私有目录，供逐位置核查，不写入通用日志。
             try:
                 import contract_pixel_regions as Pixels
@@ -1482,7 +1545,7 @@ def update(root, sid, req):
         if req.get("revision") != p["revision"]:
             raise ValueError("页面已更新，请刷新后再操作")
         action = req.get("action")
-        project_actions = {"type-default-toggle", "type-default-reset", "all-keep"}
+        project_actions = {"type-default-toggle", "type-default-reset", "all-keep", "same-value-choice"}
         page_no = req.get("page")
         if action in project_actions:
             page = None
@@ -1498,7 +1561,7 @@ def update(root, sid, req):
             # Review metadata does not change content, candidate decisions or export gates.
             save(root, sid, p)
             return public(p)
-        if action in ("candidate", "type-toggle", "type-default-toggle",
+        if action in ("same-value-choice", "candidate", "type-toggle", "type-default-toggle",
                       "type-default-reset", "all-keep", "region-add", "region-update",
                       "region-delete", "unlocated-keep", "coverage-bind", "region-from-candidates", "candidates-keep"):
             snapshot = {"candidates": json.loads(json.dumps(p["candidates"])),
@@ -1569,6 +1632,32 @@ def update(root, sid, req):
                 page["manual_confirm"] = True
             elif req.get("manual_confirm") is False:
                 page["manual_confirm"] = False
+        elif action == "same-value-choice":
+            type_id, value, selected = req.get("type"), req.get("value"), req.get("selected")
+            if not isinstance(type_id, str) or not isinstance(value, str) or not isinstance(selected, bool):
+                raise ValueError("同值选择无效")
+            states = {(row["candidate_ref"]["collection"], row["candidate_ref"]["id"]): row["state"]
+                      for row in evaluate_review(p)["states"]}
+            matches = [(collection, item) for collection in ("candidates", "unlocated_candidates")
+                       for item in p.get(collection, []) if item.get("type") == type_id and item.get("value") == value]
+            if not matches:
+                raise ValueError("未找到该类型下的相同文本")
+            if any(states.get((collection, item["id"])) in ("covered", "manual-covered")
+                   for collection, item in matches):
+                raise ValueError("该文本还有手工遮盖，请先在原页处理遮盖区域")
+            if selected and any(collection == "unlocated_candidates" or
+                    _candidate_render_plan(item, p["pages"][item["page"] - 1])["mode"] == "none"
+                    for collection, item in matches):
+                raise ValueError("部分位置无法自动处理，请逐处定位并框选")
+            for collection, item in matches:
+                item.update(user_choice="redact" if selected else "keep")
+                if collection == "candidates":
+                    item.update(selected=selected, resolution="redact" if selected else "keep")
+                else:
+                    item["status"] = "keep"
+                item.pop("auto_applied", None)
+                if isinstance(item.get("page"), int):
+                    p["pages"][item["page"] - 1]["reviewed"] = False
         elif action == "candidate":
             item = next((x for x in p["candidates"] if x["id"] == req.get("id") and x["page"] == page_no), None)
             if item is None or not isinstance(req.get("selected"), bool):
@@ -2300,8 +2389,9 @@ def export(root, sid, revision=None, confirmed=False):
             p["stage"] = "exported"
         try:
             save(root, sid, p)
-        except OSError as exc:
-            raise ExportFailure("PDF_EXPORT_HISTORY_WRITE_FAILED", "PDF 已生成，项目状态未能保存。",
+            review_history.append(root, sid, review_history.pdf(p, evaluate_review(p)), outdir / name)
+        except (OSError, ValueError) as exc:
+            raise ExportFailure("PDF_EXPORT_HISTORY_WRITE_FAILED", "PDF 已生成，项目状态或当次选项未能完整保存。",
                                 "从历史项目尝试下载生成稿。确认项目目录可写后再重试。",
                                 stage="保存 PDF 项目记录") from exc
         return {"name": name, "exported_revision": exported_revision, "notes": _report["soft"]}

@@ -237,7 +237,11 @@ class OcrLineReview(unittest.TestCase):
         self.assertEqual(len(view['lines']),5)
         self.assertEqual(view['lines'][0]['text'],'公开说明')
         self.assertEqual(view['lines'][0]['bbox'],[30.0,40.0,60.0,80.0])
-        self.assertIn('未纳入自动敏感识别',view['lines'][1]['issues'])
+        # 035-038 keep low-score source lines available to contextual detection;
+        # their real confidence and coarse-location warnings must remain visible.
+        self.assertEqual(view['lines'][1]['confidence'],0.1)
+        self.assertIn('低分原行，请同时检查候选清单与原页',view['lines'][1]['issues'])
+        self.assertNotIn('未纳入自动敏感识别',view['lines'][1]['issues'])
         self.assertIn('仅有行级定位，请核对遮盖范围',view['lines'][1]['issues'])
         self.assertIsNone(view['lines'][2]['bbox'])
         self.assertIn('定位精度未标注，请核对遮盖范围',view['lines'][2]['issues'])
