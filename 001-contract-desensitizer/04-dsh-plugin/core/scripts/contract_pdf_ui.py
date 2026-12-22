@@ -3,6 +3,81 @@ import json
 
 from contract_ui_notices import EXPORT_FEEDBACK_JS, EXPORT_REVIEW_NOTICE, EXPORT_UNRECOGNIZED_NOTE
 
+TYPE_DETAIL_JS = r"""
+const expandedPdfTypes=new Set();
+const pdfApplied=state=>['redact','redact-box','covered','manual-covered'].includes(state);
+async function locateTypeCandidate(entry){
+  const a=entry.item;
+  if(Number.isInteger(a.page))await show(a.page);
+  if(a.bbox){
+    ocrSelection={page:a.page,index:-1,bbox:a.bbox};draw();
+    let marker=$('ocrfocus');
+    if(!marker){marker=document.createElement('div');marker.id='ocrfocus';$('source').append(marker);}
+    Object.assign(marker.style,{position:'absolute',pointerEvents:'none',left:a.bbox[0]*zoom+'px',
+      top:a.bbox[1]*zoom+'px',width:(a.bbox[2]-a.bbox[0])*zoom+'px',height:(a.bbox[3]-a.bbox[1])*zoom+'px'});
+    marker.scrollIntoView({block:'center',inline:'nearest',behavior:'smooth'});
+  }
+}
+function renderPdfTypeDetails(){
+  if(!p)return;
+  const host=$('pdfTypeDetails');if(!host)return;
+  const scroll=host.scrollTop;host.replaceChildren();
+  const types=new Map();
+  for(const collection of ['candidates','unlocated_candidates']){
+    for(const item of p[collection]||[]){
+      const group=types.get(item.type)||[];
+      group.push({item,collection,state:reviewState(item,collection)});types.set(item.type,group);
+    }
+  }
+  for(const [type,entries] of types){
+    const details=document.createElement('details');details.dataset.typeDetails=type;
+    details.open=expandedPdfTypes.has(type);
+    details.ontoggle=()=>{if(details.open)expandedPdfTypes.add(type);else expandedPdfTypes.delete(type);};
+    const summary=document.createElement('summary');
+    const values=new Map();for(const e of entries){const g=values.get(e.item.value)||[];g.push(e);values.set(e.item.value,g);}
+    summary.textContent=entries[0].item.label+' · '+entries.length+'处 / '+values.size+'项文本 · 已选'+entries.filter(e=>pdfApplied(e.state)).length+'处';
+    details.append(summary);
+    const defaultLabel=document.createElement('label'),defaultCheck=document.createElement('input');defaultCheck.type='checkbox';
+    defaultCheck.checked=p.type_defaults?.[type]!==false;
+    defaultCheck.onchange=()=>change('type-default-toggle',{type,enabled:defaultCheck.checked});
+    defaultLabel.append(defaultCheck,document.createTextNode('类型默认处理（单处选择优先）'));details.append(defaultLabel);
+    for(const [value,group] of values){
+      const box=document.createElement('div');box.className='item';
+      const name=document.createElement('strong');name.textContent=value+' · '+group.length+'处';box.append(name);
+      const manual=group.some(e=>['covered','manual-covered'].includes(e.state));
+      if(group.length>1&&!manual){
+        const restore=group.every(e=>!pdfApplied(e.state));
+        const batch=segButton((restore?'恢复':'取消')+'本文同值 '+group.length+' 处',false,
+          ()=>change('same-value-choice',{type,value,selected:restore}));
+        batch.disabled=restore&&group.some(e=>e.collection!=='candidates'||!canAutoRedact(e.item));
+        box.append(batch);
+      }
+      for(const entry of group){
+        const a=entry.item,row=document.createElement('div');row.className='item';row.dataset.candidateId=a.id;
+        const label=document.createElement('label'),check=document.createElement('input');check.type='checkbox';
+        check.checked=pdfApplied(entry.state);
+        check.disabled=entry.collection!=='candidates'||['covered','manual-covered'].includes(entry.state)||
+          (!check.checked&&!canAutoRedact(a));
+        check.setAttribute('aria-label','处理'+a.value+'，第'+(a.page||'未知')+'页');
+        check.onchange=()=>change('candidate',{page:a.page,id:a.id,selected:check.checked});
+        label.append(check,document.createTextNode('第'+(a.page||'未知')+'页 · '+stateText(entry.state)));row.append(label);
+        if(entry.collection==='unlocated_candidates'&&entry.state==='pending')
+          row.append(segButton('保留原文',false,()=>change('unlocated-keep',{page:a.page||cur,id:a.id})));
+        const locate=segButton('定位原文',false,()=>locateTypeCandidate(entry).catch(err));
+        locate.disabled=!Number.isInteger(a.page);row.append(locate);
+        if(['covered','manual-covered'].includes(entry.state)){
+          const note=document.createElement('small');note.textContent=' 手工遮盖请在原页单独删除';row.append(note);
+        }
+        box.append(row);
+      }
+      details.append(box);
+    }
+    host.append(details);
+  }
+  host.scrollTop=scroll;
+}
+"""
+
 
 def page(sid):
     sid_json = json.dumps(sid)
@@ -45,6 +120,8 @@ main{{display:grid;grid-template-columns:225px minmax(320px,1fr) minmax(320px,1f
 #exportgate{{display:none;white-space:pre-wrap;margin:7px 0 8px;padding:8px 10px;color:#812b27;background:#fff0ef;border:1px solid #e1aaa6;border-radius:6px;font-weight:700}}
 #exportconfirm{{display:none;color:#70470a;background:#fff6e6;border:1px solid #efd08a;border-radius:8px;padding:10px;margin:8px 0}}
 #exportconfirm ul{{margin:6px 0 8px 18px}}
+#pdfTypeDetails{{max-height:360px;overflow:auto;overflow-wrap:anywhere}}#pdfTypeDetails button{{padding:4px 7px;font-size:12px}}
+#pdfTypeDetails label{{display:inline-flex;gap:5px;align-items:center;font-size:13px}}
 .ocr-rows{{max-height:260px;overflow:auto;border:1px solid #dde3e8;border-radius:7px}}.ocr-row{{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid #e8e8e8;border-radius:0;white-space:pre-wrap;overflow-wrap:anywhere;padding:9px}}.ocr-row small{{display:block;color:#617384;line-height:1.5}}.ocr-row[aria-pressed="true"]{{background:#e7f2fb}}
 details{{margin:8px 0}}details summary{{cursor:pointer;color:#184d7c}}
 @media(max-width:1100px){{main{{grid-template-columns:210px minmax(0,1fr) minmax(0,1fr)}}aside,.pane{{min-width:0}}}}
@@ -53,6 +130,7 @@ details{{margin:8px 0}}details summary{{cursor:pointer;color:#184d7c}}
 <header><div><a href="/">首页</a>　<strong>PDF 核对</strong>　<span id="filename"></span></div><div class="toolbar"><a class="button" href="/history">本机项目</a><button id="original">取回原始 PDF</button><button id="relink">重新关联原件</button><input id="relinkFile" type="file" accept=".pdf" hidden></div></header>
 <main><aside><div id="status">正在读取项目…</div>
 <div id="notice">在本机识别文字，优先替换为代号；原件不会被修改。</div>
+<details id="pdfTypes"><summary>识别类型 · 展开明细</summary><p class="muted">取消仅保留对应识别项；独立的手工遮盖需在原页单独删除。</p><div id="pdfTypeDetails"></div></details>
 <div id="error"></div><div id="pagewarn"></div>
 <div id="pages"></div>
 <h4>本页候选</h4><div id="reditems"></div><div id="items"></div>
@@ -84,6 +162,7 @@ details{{margin:8px 0}}details summary{{cursor:pointer;color:#184d7c}}
 </section></main>
 <script>
 {EXPORT_FEEDBACK_JS}
+{TYPE_DETAIL_JS}
 const sid={sid_json};let p=null,cur=1,zoom=1,imgUrl='',previewUrl='',drag=null,drawMode='',activeRegion=null,renderId=0,ocrRequestId=0,ocrSelection=null,thumbTasks={{}},warnOpen=false;
 const $=id=>document.getElementById(id);
 const MIN_ZOOM_PERCENT=50,MAX_ZOOM_PERCENT=200,ZOOM_STEP=25;
@@ -123,7 +202,7 @@ function syncExportGate(){{
     showExportGate({{stage:'检查 PDF 复核状态',code:'PDF_DISPOSITION_REQUIRED',
         error:issue.action,advice:'前往相关页面按提示处理，再重新导出。',location:{{pages:issue.pages||[]}}}});
 }}
-function setProject(next){{p=next;inspectedUnlocatedId=null;$('error').textContent='';updateWarn();syncExportGate();}}
+function setProject(next){{p=next;inspectedUnlocatedId=null;$('error').textContent='';updateWarn();syncExportGate();renderPdfTypeDetails();}}
 function reviewEntry(a,collection='candidates'){{return (p.review_evaluation?.states||[]).find(s=>s.candidate_ref.collection===collection&&s.candidate_ref.id===a.id)}}
 function reviewState(a,collection='candidates'){{return reviewEntry(a,collection)?.state||'pending'}}
 function canAutoRedact(a){{return reviewEntry(a)?.can_auto_redact===true}}
@@ -348,7 +427,7 @@ if(!j.ok){{showExportGate(j);return}}
 if(j.needs_confirm){{renderExportConfirm(j.red||[],j.soft||[]);return}}
 $('exportstatus').textContent='导出完成。外发文件不含原件与映射表。';
 $('exportnotes').textContent=(j.notes&&j.notes.length)?('导出提示（无需处理）：\n'+j.notes.join('\n')):'';
-location.href=j.url;await refresh()}}
+if(window.redactorNativeSave){{await window.redactorNativeSave.save(j.url)}}else{{location.href=j.url}}await refresh()}}
 function renderExportConfirm(red,notes){{let box=$('exportconfirm');box.replaceChildren();let t=document.createElement('div');t.innerHTML='<b>导出前请知悉</b>';box.append(t);let ul=document.createElement('ul');red.forEach(s=>{{let li=document.createElement('li');li.textContent=s;ul.append(li)}});box.append(ul);if(notes&&notes.length){{let g=document.createElement('div');g.className='muted';g.style.marginTop='6px';g.textContent='以下为非阻断提示，无需处理：';let ul2=document.createElement('ul');notes.forEach(s=>{{let li=document.createElement('li');li.textContent=s;ul2.append(li)}});g.append(ul2);box.append(g)}}let row=document.createElement('div');row.className='toolbar';let go=document.createElement('button');go.className='primary';go.textContent='我已知悉，仍要导出';go.onclick=()=>doExport(true);let back=document.createElement('button');back.textContent='返回处理';back.onclick=()=>box.style.display='none';row.append(go,back);box.append(row);box.style.display='block'}}
 $('export').onclick=()=>doExport(false);
 $('original').onclick=async()=>{{try{{const r=await fetch('/api/pdf/original/'+sid,{{headers:{{'X-Local-Project':'1'}}}});if(!r.ok)throw Error((await r.json()).error||'原件不可用');const a=document.createElement('a'),u=URL.createObjectURL(await r.blob());a.href=u;a.download='原始PDF.pdf';a.click();setTimeout(()=>URL.revokeObjectURL(u),30000)}}catch(e){{err(e)}}}};

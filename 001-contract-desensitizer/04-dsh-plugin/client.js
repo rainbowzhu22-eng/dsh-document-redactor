@@ -211,9 +211,23 @@ window.__ModuleLoader__.load({ id: 'dsh-document-redactor', factory: function(re
       const receive = event => {
         if (event.source !== frame.current?.contentWindow || event.origin !== new URL(state.url).origin) return;
         if (event.data?.type === 'dsh-redactor:rules') { setDrawer(true); setRuleError(''); }
+        const data=event.data;
+        if(data?.type==='dsh-redactor:native-hello'){
+          rpc({action:'native-capability'}).then(value=>{
+            if(mounted.current && event.source===frame.current?.contentWindow)event.source.postMessage({type:'dsh-redactor:native-ready',channel:value.channel},event.origin);
+          }).catch(()=>{});
+        }
+        if(data?.type==='dsh-redactor:native-request' && typeof data.channel==='string' && /^[a-f0-9]{64}$/.test(data.channel) && typeof data.id==='string' && /^[a-f0-9-]{36}$/.test(data.id)){
+          // Confirm the current runtime capability through authenticated RPC before doing local I/O.
+          rpc({action:'native-capability'}).then(async value=>{
+            if(value.channel!==data.channel || !mounted.current || event.source!==frame.current?.contentWindow)return;
+            try{const result=await rpc({action:'native-export',command:data.command});event.source.postMessage({type:'dsh-redactor:native-response',channel:value.channel,id:data.id,ok:true,value:result},event.origin);}
+            catch{event.source.postMessage({type:'dsh-redactor:native-response',channel:value.channel,id:data.id,ok:false},event.origin);}
+          }).catch(()=>{});
+        }
       };
       window.addEventListener('message', receive); return () => window.removeEventListener('message', receive);
-    }, [state.url]);
+    }, [state.url, rpc]);
     React.useEffect(() => {
       if (!drawer || state.stage !== 'ready') return;
       let live = true;

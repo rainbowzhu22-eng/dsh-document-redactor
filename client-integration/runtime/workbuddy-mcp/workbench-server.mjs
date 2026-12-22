@@ -1,5 +1,5 @@
 import { VERSION } from './version.mjs';
-import { saveExport, openExport } from './native-export.mjs';
+import { createNativeExports, runNativeExport } from './native-export.mjs';
 import { createServer, request as httpRequest } from 'node:http';
 import { openLocal } from './platform-open.mjs';
 import { readFile, appendFile } from 'node:fs/promises';
@@ -18,7 +18,7 @@ function equal(a, b) {
     timingSafeEqual(Buffer.from(a), Buffer.from(b));
 }
 
-export async function createWorkbench({ runtime = new WorkBuddyRuntime(ROOT), generate, port = 0, browserOpen = openWorkbench } = {}) {
+export async function createWorkbench({ runtime = new WorkBuddyRuntime(ROOT), generate, port = 0, browserOpen = openWorkbench, nativeExports = createNativeExports(runtime.root) } = {}) {
   const service = new RedactorService(runtime);
   const broker = new RulesBroker();
   const rules = new RulesController(runtime.root, generate ?? createRulesGenerator(broker.request.bind(broker)));
@@ -98,9 +98,12 @@ export async function createWorkbench({ runtime = new WorkBuddyRuntime(ROOT), ge
       if(url.pathname==='/native-export'&&request.method==='POST'){
         let raw='';for await(const chunk of request){raw+=chunk;if(Buffer.byteLength(raw)>4096)return fail(413);}
         const command=JSON.parse(raw);let result;
-        if(command.action==='save'&&Object.keys(command).sort().join(',')==='action,name,sid')result=await saveExport(runtime.root,command.sid,command.name);
-        else if(command.action==='open'&&Object.keys(command).sort().join(',')==='action,alias')result=await openExport(runtime.root,command.alias);
-        else return fail(400);
+        try{
+          result=await runNativeExport(nativeExports,command);
+        }catch(error){
+          response.writeHead(400,{'content-type':'application/json'});
+          response.end(JSON.stringify({ok:false,code:'NATIVE_SAVE_FAILED',error:'本次保存操作未完成，请重新选择有写入权限的文件夹；已生成的文件仍在本机历史中。'}));return;
+        }
         response.setHeader('content-type','application/json');response.end(JSON.stringify(result));return;
       }
       if (request.url === '/workbench' || ['/assets/workbench.js','/assets/native-rules.js','/assets/unified-ui.js'].includes(request.url)) {

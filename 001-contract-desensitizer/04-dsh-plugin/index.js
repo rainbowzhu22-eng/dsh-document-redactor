@@ -1,3 +1,4 @@
+import { createNativeExports, validNativeExportCommand, runNativeExport } from './native-export.js';
 import { RedactorService } from './service.js';
 import { LocalRuntime } from './runtime.js';
 import { RulesController, runRulesAgent } from './rules-agent.js';
@@ -5,7 +6,7 @@ import { RulesController, runRulesAgent } from './rules-agent.js';
 export const name = 'document-redactor';
 export const inject = ['connection', 'agents', 'agentDefaultModel'];
 
-export function makeRoute(service, rules) {
+export function makeRoute(service, rules, {nativeExports, nativeChannel} = {}) {
   return { path: '/api/document.redactor', methods: ['POST'], requestBody: 'buffered',
     async fetch(request) {
       if (request.headers.get('content-type')?.split(';')[0].trim() !== 'application/json') {
@@ -27,7 +28,8 @@ export function makeRoute(service, rules) {
       const payload = body?.payload;
       const action = payload?.action;
       const validPayload = payload && (
-        ['status', 'start', 'stop', 'rules-status', 'rules-cancel', 'rules-discard'].includes(action) && Object.keys(payload).join(',') === 'action' ||
+        ['native-capability', 'status', 'start', 'stop', 'rules-status', 'rules-cancel', 'rules-discard'].includes(action) && Object.keys(payload).join(',') === 'action' ||
+        action === 'native-export' && Object.keys(payload).sort().join(',') === 'action,command' && validNativeExportCommand(payload.command) ||
         action === 'rules-rollback-preview' && Object.keys(payload).sort().join(',') === 'action,id' && typeof payload.id === 'string' && /^[0-9a-f-]{36}$/.test(payload.id) ||
         action === 'start' && Object.keys(payload).sort().join(',') === 'action,source' && ['default','pypi','tuna'].includes(payload.source) ||
         action === 'rules-propose' && Object.keys(payload).sort().join(',') === 'action,request' && typeof payload.request === 'string' && payload.request.length <= 3000 ||
@@ -40,7 +42,10 @@ export function makeRoute(service, rules) {
       let result;
       try {
         let value;
-        if (action.startsWith('rules-')) {
+        if (action.startsWith('native-')) {
+          if(!nativeExports || !/^[a-f0-9]{64}$/.test(nativeChannel||'') || service.snapshot().stage!=='ready')throw Error('NOT_READY');
+          value = action==='native-capability' ? {channel:nativeChannel} : await runNativeExport(nativeExports,payload.command);
+        } else if (action.startsWith('rules-')) {
           if (!rules || service.snapshot().stage !== 'ready') throw new Error('NOT_READY');
           await rules.ready;
           value = action === 'rules-status' ? await rules.status() : action === 'rules-propose' ? await rules.propose(payload.request) : action === 'rules-cancel' ? rules.cancel() : action === 'rules-discard' ? await rules.discard() : action === 'rules-rollback-preview' ? await rules.previewRollback(payload.id) : await rules.apply(payload.id, payload.confirmedDeleted, payload.confirmedRollback);
@@ -60,6 +65,6 @@ export function apply(ctx) {
   const service = new RedactorService(runtime);
   const rules = new RulesController(runtime.root, (text, request, signal) => runRulesAgent(ctx, text, request, signal));
   // The exact route inherits DSH Connection authentication and Host/Origin checks.
-  ctx.connection.fetch.register(makeRoute(service, rules));
+  ctx.connection.fetch.register(makeRoute(service, rules, {nativeExports:createNativeExports(runtime.root),nativeChannel:runtime.nativeChannel}));
   ctx.on('dispose', async () => { await rules.dispose(); await service.stop(); });
 }

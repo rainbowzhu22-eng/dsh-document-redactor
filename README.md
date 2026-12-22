@@ -1,10 +1,10 @@
-# 文书脱敏工作台 1.6.3
+# 文书脱敏工作台 1.7.0
 
-**1.6.3：** 修复Word内容控件中的静态排版误拦截，以及图片替代文字/标题未完整参与脱敏导致的导出失败。原文残留校验继续保留；原文件结构未取得，验收以合成样本为限。
+**1.7.0更新：** 新增直接浏览并选择保存目录，识别明细逐处取消与同值处理，历史记录查看当次导出选项；修复判决姓名漏检、法院名称误遮及PDF跨行案号，并保留1.6.3的Word控件和图片描述修复。
 
 把文书里的姓名、手机、邮箱等换成代号，或遮盖PDF中的敏感内容。您先检查，再决定导出。支持Word、PDF、TXT、Markdown、Excel，始终免费，普通处理在本机完成。
 
-[安装与使用图文教程](https://xingchendata.com/dsh-document-redactor.html) · [下载1.6.3](https://github.com/rainbowzhu22-eng/dsh-document-redactor/releases/tag/v1.6.3)
+[安装与使用图文教程](https://xingchendata.com/dsh-document-redactor.html) · [下载1.7.0](https://github.com/rainbowzhu22-eng/dsh-document-redactor/releases/tag/v1.7.0)
 
 ## 选您正在用的软件
 

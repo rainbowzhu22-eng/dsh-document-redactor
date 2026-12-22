@@ -94,11 +94,15 @@ def _custom_type(label):
     return "USER_" + hashlib.sha256(label.encode()).hexdigest()[:12].upper()
 
 
-COURT_REGION = r"[\u4e00-\u9fff]{2,8}(?:特别行政区|自治区|自治州|地区|省|市|盟|区|县)"
+# “不服”引导的是法院名称，不能被宽泛的地名片段吞入。
+# 在每个地名字位排除该叙述词，同时允许名称紧跟其后，保持原始匹配区间。
+COURT_REGION = r"(?:(?!不服|在)[\u4e00-\u9fff]){2,8}(?:特别行政区|自治区|自治州|地区|省|市|盟|区|县)"
 COURT_ORDINARY = rf"{COURT_REGION}(?:第[一二三四五六七八九十\d]+)?(?:高级|中级|基层)?人民法院"
 COURT_SPECIAL = rf"{COURT_REGION}(?:知识产权|互联网|海事|铁路运输)法院"
-COURT_START_BOUNDARY = r"(?:^|(?<=[,.;，。；：、\s])|(?<=所在地)|(?<=住所地)|(?<=管辖地)|(?<=向)|(?<=由)|(?<=位于)|(?<=为)"
-COURT_PATTERN = rf"{COURT_START_BOUNDARY})(最高人民法院|中国人民解放军军事法院|{COURT_ORDINARY}|{COURT_SPECIAL}|{COURT_REGION}军事法院)"
+COURT_START_BOUNDARY = r"(?:^|(?<=[,.;:，。；：、\s])|(?<=所在地)|(?<=住所地)|(?<=管辖地)|(?<=向)|(?<=由)|(?<=位于)|(?<=为)|(?<=不服)|(?<=在)"
+# 起始处同样可能有引导词；先在捕获组外消费它，避免 ^ 分支优先吞入“向／由”等。
+COURT_CONTEXT_PREFIX = r"(?:所在地|住所地|管辖地|位于|不服|向|由|为|在)"
+COURT_PATTERN = rf"{COURT_START_BOUNDARY})(?:{COURT_CONTEXT_PREFIX})?(最高人民法院|中国人民解放军军事法院|{COURT_ORDINARY}|{COURT_SPECIAL}|{COURT_REGION}军事法院)"
 
 # ---- 英语 / 境外案号、法院与仲裁机构（英语争议解决字段）----
 # 专名法院走 COURT_NAME；可泛指词（High Court 等）只走标题行或 Court: 标签；

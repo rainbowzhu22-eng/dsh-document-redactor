@@ -51,45 +51,18 @@
   document.body.append(style);
 })();
 
-// Save completed exports to the private local export directory; never send bytes to the host/model.
+// Embedded MCP hosts use the engine's shared folder UI with authenticated same-origin HTTP.
 (() => {
+  const embedded=window.parent!==window||document.cookie.split(';').some(x=>x.trim()==='redactor_surface=app');
+  if(!embedded)return;
+  const invoke=async command=>{
+    const response=await fetch('/native-export',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(command)});
+    if(!response.ok)throw Error('NATIVE_SAVE_FAILED');return response.json();
+  };
   const attach=iframe=>{
     if(iframe.dataset.redactorDownloadHook)return;iframe.dataset.redactorDownloadHook='1';
-    const loaded=()=>{try{
-      const child=iframe.contentWindow,doc=child.document;
-      if(child.location.origin!==location.origin||doc.documentElement.dataset.redactorDownloadHook)return;
-      doc.documentElement.dataset.redactorDownloadHook='1';
-      doc.addEventListener('click',async event=>{
-        const anchor=event.target.closest?.('a');if(!anchor||event.defaultPrevented||window.parent===window)return;
-        const target=new URL(anchor.href,location.href),match=target.pathname.match(/^\/(?:history\/)?download\/([a-f0-9]{12})\/(.+)$/);
-        if(target.origin!==location.origin||!match)return;
-        const name=decodeURIComponent(match[2]);if(!/\.(docx|pdf|txt|md|xlsx|json)$/i.test(name)||/[\\/\r\n]/.test(name))return;
-        event.preventDefault();
-        let notice=doc.getElementById('redactor-native-save');
-        if(!notice){
-          notice=doc.createElement('div');notice.id='redactor-native-save';
-          notice.setAttribute('role','status');notice.setAttribute('aria-live','polite');
-          notice.style.cssText='position:static;margin:12px 0;padding:12px 14px;border:1px solid #c9dfd2;border-radius:10px;background:#f2faf5;color:#244b35;font:inherit;display:flex;gap:10px;align-items:center;flex-wrap:wrap;overflow-wrap:anywhere';
-          const result=doc.getElementById('restore-msg')||doc.getElementById('result');
-          (result?.parentElement||doc.querySelector('main')||doc.body).append(notice);
-        }
-        notice.replaceChildren();
-        const message=doc.createElement('span');message.textContent='正在保存…';message.style.flex='1 1 220px';
-        const close=doc.createElement('button');close.type='button';close.className='btn sm ghost';close.textContent='关闭';close.setAttribute('aria-label','关闭保存提示');close.addEventListener('click',()=>notice.remove());
-        notice.append(message,close);
-        try{
-          const response=await fetch('/native-export',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'save',sid:match[1],name})});if(!response.ok)throw Error();
-          const result=await response.json();message.textContent='已保存：'+(result.name||name);
-          const open=doc.createElement('button');open.type='button';open.className='btn sm ghost';open.textContent='打开文件';
-          open.addEventListener('click',async()=>{
-            open.disabled=true;
-            try{const r=await fetch('/native-export',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'open',alias:result.alias})});if(!r.ok)throw Error();}
-            catch{message.textContent='文件已保存。当前无法打开，请重新打开工作台后重试；也可从历史记录取回。';}
-            finally{open.disabled=false;}
-          });notice.insertBefore(open,close);
-        }catch{message.textContent='本次另存未完成，导出件仍在本机历史记录中。重新打开工作台后可继续保存。';}
-      });
-    }catch{}};iframe.addEventListener('load',loaded);loaded();
+    const loaded=()=>{try{const child=iframe.contentWindow;if(child.location.origin===location.origin)child.installRedactorNativeSave?.(invoke);}catch{/* Cross-origin frames cannot use this transport. */}};
+    iframe.addEventListener('load',loaded);loaded();
   };
   const scan=()=>document.querySelectorAll('iframe').forEach(attach);new MutationObserver(scan).observe(document.body,{childList:true,subtree:true});scan();
 })();

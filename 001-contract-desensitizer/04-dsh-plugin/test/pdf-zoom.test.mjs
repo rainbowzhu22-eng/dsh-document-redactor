@@ -66,7 +66,7 @@ function review(exportResponse = async () => ({ok: true, url: '/download/fiction
   const requests = [];
   let observeResize;
   const context = vm.createContext({
-    document, setInterval() {}, location: {},
+    document, window: {}, setInterval() {}, location: {},
     getComputedStyle: () => ({ paddingLeft: '12px', paddingRight: '12px' }),
     ResizeObserver: class {
       constructor(handler) { observeResize = handler; }
@@ -211,6 +211,16 @@ test('sends the same export request before and after a zoom change', async () =>
   assert.equal(exports.length, 2);
   assert.deepEqual(exports[0], exports[1]);
   assert.deepEqual(exports[0].body, { revision: 7, confirm: false });
+});
+
+test('PDF export uses the native save bridge when the embedded host provides it', async () => {
+  const ui = review();
+  ui.run('refresh=async()=>{}; saved=[]; window.redactorNativeSave={save:async url=>saved.push(url)}');
+  await ui.click('export');
+  assert.equal(ui.run('saved.length'),1);
+  assert.equal(ui.run('saved[0]'),'/download/fictional');
+  assert.deepEqual(ui.requests.find(({path})=>path.startsWith('/api/pdf/export/')).body,
+    {revision:7,confirm:false});
 });
 
 test('shows PDF export pages and keeps a connection error visible', async () => {

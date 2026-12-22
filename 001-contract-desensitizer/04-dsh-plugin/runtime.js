@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { openSync, closeSync } from 'node:fs';
 import { mkdir, open, access, readFile, writeFile, rename, appendFile } from 'node:fs/promises';
@@ -77,7 +78,7 @@ export async function findPython(signal, env = process.env) {
 }
 
 export class LocalRuntime {
-  constructor(root = dataRoot()) { this.root = root; }
+  constructor(root = dataRoot()) { this.root = root; this.nativeChannel=randomBytes(32).toString('hex'); }
 
   async prepare(signal, onProgress = () => {}, options = {}) {
     await access(join(PACKAGE, 'core', 'scripts', 'contract_app_server.py'));
@@ -114,7 +115,8 @@ export class LocalRuntime {
     let child;
     try {
       child = spawn(python, [join(PACKAGE, 'runtime.py'), 'serve', '--data-root', this.root],
-        { shell: false, windowsHide: true, detached: process.platform !== 'win32', stdio: ['pipe', 'pipe', logFd] });
+        { shell: false, windowsHide: true, detached: process.platform !== 'win32', stdio: ['pipe', 'pipe', logFd],
+          env: {...process.env, DSH_REDACTOR_NATIVE_CHANNEL:this.nativeChannel} });
     } finally { closeSync(logFd); }
     const cancel = () => terminateOwned(child);
     signal?.addEventListener('abort', cancel, { once: true });

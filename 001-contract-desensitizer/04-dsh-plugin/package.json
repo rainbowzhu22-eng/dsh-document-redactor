@@ -1,6 +1,6 @@
 {
   "name": "dsh-document-redactor",
-  "version": "1.6.3",
+  "version": "1.7.0",
   "description": "Local document redaction and review with DSH Agent rule assistance",
   "type": "module",
   "license": "MIT",
@@ -28,7 +28,9 @@
     "README.md",
     "LICENSE",
     "NOTICE",
-    "licenses"
+    "licenses",
+    "native-export.js",
+    "native-save.js"
   ],
   "engines": {
     "node": ">=22"
