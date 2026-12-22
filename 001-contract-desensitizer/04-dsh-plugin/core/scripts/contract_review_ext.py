@@ -23,9 +23,6 @@ _STRUCTURAL_ATTRIBUTES = {
 }
 _STRUCTURAL_WORD_ATTRIBUTES = {"rsidR", "rsidP", "rsidRPr", "rsidDel",
                                "rsidSect", "rsidTr", "rsidCell"}
-_SUPPORTED_READABLE_ATTRIBUTES = {
-    (_WP_NS, "docPr", "descr"), (_WP_NS, "docPr", "title"),
-}
 
 
 def _attribute_name_parts(name):
@@ -46,6 +43,7 @@ def _check_xml_attribute_residuals(root, part, pattern,
                                   ignored_roots=()):
     if not pattern:
         return
+    from contract_docx_revisions import _readable_attribute_node
     for element in root.iter():
         if not isinstance(element.tag, str):
             continue
@@ -58,7 +56,7 @@ def _check_xml_attribute_residuals(root, part, pattern,
             if _is_structural_attribute(name) or not pattern.search(value):
                 continue
             namespace, local = _attribute_name_parts(name)
-            if (namespace, element.tag.rsplit("}", 1)[-1], local) in _SUPPORTED_READABLE_ATTRIBUTES:
+            if _readable_attribute_node(element, name):
                 kind = "受支持的可读属性"
             else:
                 kind = "未知属性"
@@ -755,6 +753,43 @@ _CONTROL_TABLE_FORMAT = {
     )
 }
 
+# Static pagination/section/table formatting is not a foreign content object.
+# Keep the parent constraints explicit; this does not permit section relations,
+# fields, revisions, or arbitrary descendants of a formatting container.
+_CONTROL_LAYOUT_PARENTS = {
+    _W + name: {_W + parent for parent in parents}
+    for name, parents in {
+        "lastRenderedPageBreak": ("r",),
+        "sectPr": ("pPr",),
+        "type": ("sectPr",), "pgSz": ("sectPr",), "pgMar": ("sectPr",),
+        "paperSrc": ("sectPr",), "pgBorders": ("sectPr",),
+        "lnNumType": ("sectPr",), "pgNumType": ("sectPr",),
+        "cols": ("sectPr",), "col": ("cols",), "docGrid": ("sectPr",),
+        "formProt": ("sectPr",), "noEndnote": ("sectPr",),
+        "titlePg": ("sectPr",), "rtlGutter": ("sectPr",),
+        "tblPrEx": ("tr",), "tblpPr": ("tblPr",),
+        "tblOverlap": ("tblPr",), "bidiVisual": ("tblPr",),
+    }.items()
+}
+
+
+def _static_control_layout_node(node):
+    parent = node.getparent()
+    if (parent is None or parent.tag not in _CONTROL_LAYOUT_PARENTS.get(node.tag, ()) or
+            (node.text or "").strip()):
+        return False
+    if node.tag == _W + "lastRenderedPageBreak":
+        return not node.attrib and not len(node)
+    return True
+
+
+def _control_node_label(node):
+    # An unknown XML name/namespace can itself contain private data. Only expose
+    # vocabulary defined by the implementation, never attributes or node text.
+    known = (_CONTROL_CONTENT | _CONTROL_PROPERTIES | _CONTROL_TABLE_FORMAT |
+             set(_CONTROL_LAYOUT_PARENTS) | {_W + name for name in _BAD_TAGS})
+    return "w:" + node.tag[len(_W):] if node.tag in known else "未识别的XML节点"
+
 
 def _control_rejection_reason(control, safe_nested):
     if any(node.tag == _W + "dataBinding" for node in control.iter()):
@@ -775,16 +810,21 @@ def _control_rejection_reason(control, safe_nested):
                 return "含尚未支持的控件属性"
             if (node.text or "").strip():
                 return "控件属性中含额外文字"
+            if (node.tail or "").strip():
+                return "控件属性间含无法定位的额外文字"
 
     def inspect(node):
+        if (node.tail or "").strip():
+            return "内容中含无法定位的额外文字"
         if node.tag == _W + "sdt":
             return "嵌套控件含未支持结构" if node not in safe_nested else ""
         table_format = (node.tag in _CONTROL_TABLE_FORMAT and
-                        any(a.tag in {_W + "tblPr", _W + "tblGrid", _W + "trPr", _W + "tcPr"}
+                        any(a.tag in {_W + "tblPr", _W + "tblPrEx", _W + "tblGrid", _W + "trPr", _W + "tcPr"}
                             for a in node.iterancestors()) and
                         not (node.text or "").strip())
-        if node.tag not in _CONTROL_CONTENT and not table_format and not _ordinary_format_node(node):
-            return "内容中含尚未支持的对象或结构"
+        if (node.tag not in _CONTROL_CONTENT and not table_format and
+                not _ordinary_format_node(node) and not _static_control_layout_node(node)):
+            return "内容中含尚未支持的对象或结构（节点：%s）" % _control_node_label(node)
         if node.tag != _W + "t" and (node.text or "").strip():
             return "内容中含无法定位的额外文字"
         for child in node:
