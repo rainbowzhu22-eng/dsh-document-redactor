@@ -1,10 +1,10 @@
-# 文书脱敏工作台 1.6.2
+# 文书脱敏工作台 1.6.3
 
-**1.6.2：** 修正复核筛选栏与导出区遮挡、旧保存横条不能关闭的问题，并增加WorkBuddy重新连接入口。Mac上的WorkBuddy、Kimi Work、Codex与DSH已分别从原始Word完成上传、滚动复核和实际导出；本次未重复五格式全矩阵。
+**1.6.3：** 修复Word内容控件中的静态排版误拦截，以及图片替代文字/标题未完整参与脱敏导致的导出失败。原文残留校验继续保留；原文件结构未取得，验收以合成样本为限。
 
 把文书里的姓名、手机、邮箱等换成代号，或遮盖PDF中的敏感内容。您先检查，再决定导出。支持Word、PDF、TXT、Markdown、Excel，始终免费，普通处理在本机完成。
 
-[安装与使用图文教程](https://xingchendata.com/dsh-document-redactor.html) · [下载1.6.2](https://github.com/rainbowzhu22-eng/dsh-document-redactor/releases/tag/v1.6.2)
+[安装与使用图文教程](https://xingchendata.com/dsh-document-redactor.html) · [下载1.6.3](https://github.com/rainbowzhu22-eng/dsh-document-redactor/releases/tag/v1.6.3)
 
 ## 选您正在用的软件
 

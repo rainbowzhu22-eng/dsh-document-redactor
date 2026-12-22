@@ -1398,10 +1398,16 @@ def restore_vml_text_targets(docx_path: str,
 
 
 DOCX_READABLE_ATTRIBUTES = {"descr", "title"}
+DOCX_READABLE_ELEMENTS = {
+    WP + "docPr": "wp:docPr",
+    "{http://schemas.openxmlformats.org/drawingml/2006/picture}cNvPr": "pic:cNvPr",
+    "{http://schemas.microsoft.com/office/word/2010/wordprocessingShape}cNvPr": "wps:cNvPr",
+    "{http://schemas.microsoft.com/office/word/2010/wordprocessingGroup}cNvPr": "wpg:cNvPr",
+}
 
 
 def _readable_attribute_node(element, attribute: str) -> bool:
-    return element.tag == WP + "docPr" and attribute in DOCX_READABLE_ATTRIBUTES
+    return element.tag in DOCX_READABLE_ELEMENTS and attribute in DOCX_READABLE_ATTRIBUTES
 
 
 def _attribute_structure_digest(element, attribute: str) -> str:
@@ -1430,7 +1436,9 @@ def read_docx_readable_attribute_targets(path: str) -> List[Dict[str, Any]]:
                 root = _parse_xml(archive.read(part))
             except Exception as exc:
                 raise ValueError("DOCX部件无法安全检查可读属性：%s" % part) from exc
-            for element in root.iter(WP + "docPr"):
+            for element in root.iter():
+                if element.tag not in DOCX_READABLE_ELEMENTS:
+                    continue
                 for attribute in sorted(DOCX_READABLE_ATTRIBUTES):
                     value = element.get(attribute)
                     if not value:
@@ -1438,7 +1446,7 @@ def read_docx_readable_attribute_targets(path: str) -> List[Dict[str, Any]]:
                     rows.append({
                         "part": part,
                         "node_path": root.getroottree().getpath(element),
-                        "element": "wp:docPr",
+                        "element": DOCX_READABLE_ELEMENTS[element.tag],
                         "attribute": attribute,
                         "value": value,
                         "target_sha256": hashlib.sha256(
