@@ -4,7 +4,7 @@
   "baseline_manifest_sha256": "3c2708d865bb2aaed69a799811f9c0bdd43d1eec7c4c655f4ae27af79b361e83",
   "return_zip_sha256": "aa40bebaa418db68be5cf459bdf5792ef97830de6bd1c847475516f7cb40d191",
   "return_tgz_sha256": "622863226ba204c08e28c20a31213ae36ee5499d408342009972df711138de65",
-  "local_candidate_version": "1.7.1-rc.1",
+  "local_candidate_version": "1.7.1",
   "source_status": "main-thread-native-initialization-before-pdf-recovery-candidate",
   "preserved": [
     "original R99 provenance, rule template, license and engine selftest entrypoints",
@@ -48,7 +48,7 @@
     "references/使用说明.md": "efd5c2d2e1129ed7810fd7631e56adaafc30f78eadcff1e97efd0d894902e975",
     "references/第三方组件与许可声明.md": "cc98946e14db9836226e774efce09ddda80c7abb25cdaa9de8a13dc99776f1c8",
     "references/脱敏规则清单.md": "ba6e51ed2e801bfc0a0e5b3f0f95745eb27c40ee30e17e6a6370065d27067d42",
-    "scripts/contract_app_server.py": "8e5d4a745976d5761acf3aa18a96b2f9b50b60b5abac2852907a00b75f866681",
+    "scripts/contract_app_server.py": "182b6acca2c90b5f06fc6571df49f289a59314c300285a7785f1009efdabbbe7",
     "scripts/contract_app_ui.py": "ef1aab89501b627937715ee5f7e6a46dc7157c88fe991c7161c8b15c674688d2",
     "scripts/contract_docx_comments.py": "2f3c17fdeaa136bf1f803de5f57334eb4bc93dcf3c3f820eb82b8f3675f45f32",
     "scripts/contract_docx_revisions.py": "998b8fae01cb2414e8af98b92fe4169d082e63f8f2ce420b2d650da05e385838",
@@ -73,7 +73,7 @@
     "scripts/contract_xlsx_ui.py": "49fccee4affaf3b69fdd9464fe1beb79f15a032aa082ab179f3b676e821f3ab3",
     "scripts/contract_xlsx_amounts.py": "98c58102e13a00e3598a8c9ea018d4c1687d5dd01e16cec46702e3bf215afa77",
     "scripts/contract_export_errors.py": "4a2f663f5568d85a15bf55f4ed8f89813b70c97e880e3f622101687b55a0a940",
-    "scripts/contract_review_history.py": "b6d51c4e252d0ff84da4015bd14a2fce1fdad2e31f772adcc34b2b9f3b463078"
+    "scripts/contract_review_history.py": "839e860cbc16000a2f3f1fd9447a383b5d09dafa627cbbd59996b73804e24dc4"
   },
   "adapter_fix": "client.js: allow native mapping confirmation dialogs in the local processing iframe",
   "contribution_20261112": {
@@ -112,8 +112,10 @@
     "base": "1.7.0",
     "scope": [
       "REDACT-ITER-041@1",
-      "REDACT-ITER-040@1 native permission followup"
+      "REDACT-ITER-040@1 native permission followup",
+      "REDACT-ITER-042@1 Excel formula export, package version, service logging"
     ],
-    "published": false
+    "published": false,
+    "target_release": "1.7.1"
   }
 }

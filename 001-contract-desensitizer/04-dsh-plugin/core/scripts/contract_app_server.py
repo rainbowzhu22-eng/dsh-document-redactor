@@ -34,6 +34,7 @@ import zipfile
 import urllib.parse
 import shutil
 from datetime import datetime
+from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -79,7 +80,22 @@ from contract_redactor import (
 
 
 APP_NAME = "contract_app_server"
-APP_VERSION = "1.3.1"
+
+
+def _package_version() -> str:
+    try:
+        version = json.loads((Path(__file__).resolve().parents[2] / "package.json").read_text(
+            encoding="utf-8"))["version"]
+        if isinstance(version, str) and re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:[-+][0-9A-Za-z.+-]+)?", version):
+            return version
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    return "unknown"
+
+
+APP_VERSION = _package_version()
+# This is the host protocol contract, not the installed release version.
+# service.js validates it before admitting the service.
 APP_REVISION = "redactor-1.4.0"
 DEFAULT_PORT = 18800
 MAX_UPLOAD_BYTES = 100 * 1024 * 1024  # 100 MB
@@ -113,10 +129,17 @@ def _write_service_state(work_dir: str, state: Dict[str, Any]) -> None:
 
 
 def _record_service_event(work_dir: str, request_id: str, phase: str,
-                          error_type: Optional[str] = None) -> None:
+                          error_type: Optional[str] = None, *, operation: Optional[str] = None,
+                          sid: Optional[str] = None, code: Optional[str] = None,
+                          status: Optional[int] = None) -> None:
     row = {"at": _utc_now(), "request_id": request_id, "phase": phase}
     if error_type:
         row["error_type"] = error_type
+    # Only fixed stages/codes and opaque IDs. Never log request bodies, edits,
+    # filenames, document text, rule contents or mapping data.
+    for key, value in (("operation", operation), ("sid", sid), ("code", code), ("status", status)):
+        if value is not None:
+            row[key] = value
     try:
         with SERVICE_EVENT_LOCK, open(os.path.join(work_dir, "service-events.jsonl"),
                                       "a", encoding="utf-8", newline="\n") as stream:
@@ -1267,6 +1290,11 @@ class AppHandler(BaseHTTPRequestHandler):
             return
         data = json.dumps(obj, ensure_ascii=False).encode("utf-8")
         self._send(code, "application/json; charset=utf-8", data)
+        export_request = getattr(self, "_xlsx_export_request", None)
+        if export_request:
+            _record_service_event(self.state.work_dir, export_request[0], "response-sent",
+                                  operation="xlsx-export", sid=export_request[1], status=code,
+                                  code=obj.get("code"))
         request_id = getattr(self, "_upload_request_id", None)
         if request_id:
             _record_service_event(self.state.work_dir, request_id, "response-sent")
@@ -1796,6 +1824,15 @@ class AppHandler(BaseHTTPRequestHandler):
         self._send_json({"ok": True, "path": user_rules_path()})
 
     def _export_xlsx(self, sid, body):
+        request_id = uuid.uuid4().hex[:16]
+        self._xlsx_export_request = (request_id, sid)
+
+        def record(phase, exc=None, code=None):
+            _record_service_event(self.state.work_dir, request_id, phase,
+                                  type(exc).__name__ if exc is not None else None,
+                                  operation="xlsx-export", sid=sid, code=code)
+
+        record("export-started")
         info = self.state.get(sid)
         if not info or "xlsx_review" not in info:
             self._send_json({"ok": False, "error": "session not found"}, 404)
@@ -1842,6 +1879,7 @@ class AppHandler(BaseHTTPRequestHandler):
 
             result = workbook.export(request.get("edits"), request.get("acknowledged") is True,
                                      prepare_export)
+            record("workbook-generated")
         except xlsx.WorkbookError as exc:
             self._send_json({**exc.response(), "stage": stage}, 400)
             return
@@ -1855,6 +1893,7 @@ class AppHandler(BaseHTTPRequestHandler):
             self._send_json(file_failure(exc, stage="读取 Excel 原件").payload(), 409)
             return
         except Exception as exc:
+            record("generation-failed", exc, "XLSX_EXPORT_FAILED")
             sys.stderr.write("[xlsx-export] error_type=%s\n" % type(exc).__name__)
             self._send_json(ExportFailure("XLSX_EXPORT_FAILED", "本机服务未能完成工作簿分析或生成。",
                 "确认原件可打开，重新上传后复核。若仍失败，请反馈此提示。", stage=stage).payload(), 500)
@@ -1868,14 +1907,19 @@ class AppHandler(BaseHTTPRequestHandler):
         name = f"{prefix}-{key}.xlsx"
         staged = os.path.join(out, "." + key + ".tmp")
         try:
+            # Build the snapshot before exposing a new output. A broken snapshot
+            # must never leave an apparently successful workbook in history.
+            snapshot = review_history.excel(info, request, plan.preview() if plan is not None else None)
+            record("history-prepared")
             os.makedirs(out, exist_ok=True)
             with open(staged, "xb") as dest:
                 dest.write(result)
             os.replace(staged, os.path.join(out, name))
-            review_history.append(self.state.work_dir, sid,
-                review_history.excel(info, request, plan.preview() if plan is not None else None),
-                os.path.join(out, name))
-        except (OSError, ValueError) as exc:
+            record("output-written")
+            review_history.append(self.state.work_dir, sid, snapshot, os.path.join(out, name))
+            record("history-saved")
+        except Exception as exc:
+            record("save-failed", exc, "EXPORT_HISTORY_WRITE_FAILED")
             try:
                 os.remove(staged)
             except OSError:
@@ -1886,7 +1930,8 @@ class AppHandler(BaseHTTPRequestHandler):
                 pass
             failure = (file_failure(exc, saving=True, stage="保存脱敏 Excel 和选项记录") if isinstance(exc, OSError)
                        else ExportFailure("EXPORT_HISTORY_WRITE_FAILED", "当次选项记录未能保存。",
-                           "请保留本地资料，确认记录目录可写后重试。", stage="保存脱敏选项"))
+                           "本次导出未完成，原文件和此前成功导出的文件已保留。请重试；若仍失败，请反馈此提示。",
+                           stage="保存脱敏选项"))
             self._send_json(failure.payload(), 500)
             return
         self._send_json({"ok": True, "url": f"/download/{sid}/{urllib.parse.quote(name)}"})

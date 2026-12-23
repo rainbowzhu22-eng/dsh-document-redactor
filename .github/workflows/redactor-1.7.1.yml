@@ -1,0 +1,31 @@
+name: Redactor 1.7.1 Windows exact-package acceptance
+on:
+  push:
+    branches: [codex/release-1.7.1-publish]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.23.0'
+      - name: Verify exact final release archive
+        shell: pwsh
+        run: |
+          $manifest = Get-Content release-assets/1.7.1/windows-archive.json -Raw | ConvertFrom-Json
+          $actual = (Get-FileHash $manifest.file -Algorithm SHA256).Hash.ToLower()
+          if ($actual -ne $manifest.sha256) { throw 'Release archive hash mismatch' }
+      - name: Cold install, repeat install, Word and Excel export, history, save and restart
+        run: node workbuddy-mcp/installer/native-check.mjs release-assets/1.7.1/document-redactor-1.7.1-workbuddy.tar.gz acceptance
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: redactor-1.7.1-windows
+          path: |
+            acceptance/result.json
+            acceptance/docx/*.docx
+            acceptance/xlsx/**/*.xlsx

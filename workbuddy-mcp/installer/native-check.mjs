@@ -79,6 +79,28 @@ try{
  docx.stdin.end(JSON.stringify({origin:state.origin,cookie,source:join(testRoot,'fixtures/sample.docx'),output:join(out,'docx')}));
  const docxCode=await new Promise((ok,bad)=>{docx.once('error',bad);docx.once('exit',ok);});
  assert.equal(docxCode,0,docxError);report.docx=JSON.parse(docxOut);
+ // Same exact installation: Excel export -> persisted choices -> native save.
+ async function excelProbe(settings){
+  const probe=spawn(python,['-I',join(testRoot,'xlsx-roundtrip.py')],{env,stdio:['pipe','pipe','pipe'],windowsHide:true});
+  let stdout='',stderr='';probe.stdout.on('data',b=>{stdout+=b;});probe.stderr.on('data',b=>{stderr=(stderr+b).slice(-3000);});
+  probe.stdin.end(JSON.stringify(settings));
+  const code=await new Promise((ok,bad)=>{probe.once('error',bad);probe.once('exit',ok);});
+  assert.equal(code,0,stderr);return JSON.parse(stdout);
+ }
+ const excelSettings={origin:state.origin,cookie,version:product.runtimeVersion,
+   dataRoot:join(base,'data/workbench-data'),fixtures:join(testRoot,'fixtures/xlsx'),output:join(out,'xlsx')};
+ report.xlsx=await excelProbe(excelSettings);
+ await call('tools/call',{name:'redaction_close',arguments:{}});
+ await call('tools/call',{name:'redaction_open',arguments:{}});
+ const restartedAt=Date.now();
+ while(true){
+  const response=await fetch(state.origin+'/setup-status',{headers:{cookie},signal:AbortSignal.timeout(10000)});
+  assert.equal(response.status,200);const value=await response.json();
+  if(value.stage==='ready')break;
+  if(value.stage==='error'||Date.now()-restartedAt>60000)throw Error('RESTART_FAILED');
+  await new Promise(ok=>setTimeout(ok,500));
+ }
+ report.xlsxRestart=await excelProbe({...excelSettings,verifyRestart:true,cases:report.xlsx.cases});
  await call('tools/call',{name:'redaction_close',arguments:{}});
  await stop();ownerPid=null;child=null;
  report.pass=true;report.managedNode=true;report.automaticPreparation=true;report.configPreserved=true;report.repeatIdempotent=true;report.tools=5;report.nativePanelDeclaration=true;

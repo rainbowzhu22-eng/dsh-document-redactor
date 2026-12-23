@@ -65,10 +65,15 @@ def append(root, sid, snapshot, output):
             with os.fdopen(fd, "w", encoding="utf-8") as dest:
                 json.dump(data, dest, ensure_ascii=False, indent=2)
                 dest.write("\n")
-            os.replace(temp, private / "review-history.json")
+            # A failure must happen before committing the new history, so callers
+            # can safely discard their new output without leaving a dangling entry.
             (base / PRIVATE_CLEARED).unlink(missing_ok=True)
+            os.replace(temp, private / "review-history.json")
         finally:
-            temp.unlink(missing_ok=True)
+            try:
+                temp.unlink(missing_ok=True)
+            except OSError:
+                pass
         return entry
 
 
@@ -149,16 +154,21 @@ def excel(info, request, amount_plan=None):
                for row in (amount_plan or {}).get(key, [])}
     choices = []
     for field in info["xlsx_review"]["fields"]:
-        field_id = str(field["id"])
+        readonly = field.get("readonly") is True
+        # Formula display rows have coordinates, but intentionally no edit ID.
+        field_id = None if readonly else str(field["id"])
         address = field.get("cell", field.get("address", ""))
         amount = (field["sheet"], address) in amounts
         chosen = (field_id in edits and edits[field_id] != field["text"]) or amount
-        choices.append({"type": "XLSX_FIELD", "label": "Excel内容", "value": field["text"],
+        choices.append({"type": "XLSX_FORMULA" if readonly else "XLSX_FIELD",
+                        "label": "Excel公式" if readonly else "Excel内容", "value": field["text"],
                         "location": field["sheet"] + "!" + address,
                         "selected": chosen, "replacement": "已脱敏金额" if amount else edits.get(field_id, ""),
-                        "result": "已修改" if chosen else "保留原文"})
+                        "result": ("已脱敏金额，保留公式" if readonly and amount else
+                                   "保留公式，打开后重算" if readonly else
+                                   "已修改" if chosen else "保留原文")})
     return {"filename": info["filename"], "format": ".xlsx", "types": [], "choices": choices,
-            "custom_terms": [], "options": {"policy": info.get("policy_id"),
+            "custom_terms": [], "options": {"policy": info["xlsx_review"]["policy"],
                 "amount_targets": request.get("amount_targets", []),
                 "amount_locations": [list(row) for row in sorted(amounts)],
                 "amount_mode": request.get("amount_targets") is not None},
