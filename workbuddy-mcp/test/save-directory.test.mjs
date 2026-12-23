@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, readFile, writeFile, rm, realpath, symlink, cp } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, writeFile, rm, realpath, symlink, cp, readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -119,6 +119,32 @@ test('folder browsing paginates one level without dropping later folders',async 
   const a=await manager.listDirectories(f.directory),b=await manager.listDirectories(f.directory,a.next_offset);
   assert.equal(a.entries.length,100);assert.equal(a.next_offset,100);assert.equal(b.entries.length,3);assert.equal(b.next_offset,null);
   assert.equal(new Set([...a.entries,...b.entries].map(item=>item.path)).size,103);
+});
+
+test('unreadable initial Downloads falls back without changing the saved destination',async t=>{
+  const f=await fixture(t),downloads=join(f.root,'Downloads');await mkdir(downloads);
+  const manager=createNativeExports(f.root,{homeDirectory:f.root,readDirectory:async(path,options)=>{
+    if(path===downloads)throw Object.assign(Error('permission denied'),{code:'EPERM'});
+    return readdir(path,options);
+  }});
+  const before=await manager.status(),view=await manager.listDirectories();
+  assert.equal(view.path,f.root);assert.equal(view.fallback,true);assert.equal(view.unavailable,undefined);
+  assert.ok(view.entries.some(x=>x.name==='chosen'));assert.deepEqual(await manager.status(),before);
+  const blocked=await manager.listDirectories(downloads);
+  assert.equal(blocked.unavailable,true);assert.equal(blocked.writable,false);assert.deepEqual(blocked.entries,[]);
+  assert.equal(blocked.parent,f.root);assert.ok(blocked.shortcuts.some(x=>x.path===f.root));
+  await manager.setDirectory(f.directory);const saved=await manager.save(f.sid,'sample.txt');
+  assert.equal(await readFile(saved.path,'utf8'),'actual completed export');
+});
+
+test('even when no readable start exists, shortcuts and parent navigation remain available',async t=>{
+  const f=await fixture(t);await mkdir(join(f.root,'Downloads'));
+  const manager=createNativeExports(f.root,{homeDirectory:f.root,readDirectory:async()=>{
+    throw Object.assign(Error('permission denied'),{code:'EACCES'});
+  }});
+  const view=await manager.listDirectories();assert.equal(view.unavailable,true);
+  assert.equal(view.parent,f.root);assert.ok(view.shortcuts.length);assert.equal(view.writable,false);
+  assert.equal((await manager.status()).selected,false);
 });
 
 for(const distribution of ['workbuddy-mcp','client-integration/runtime/workbuddy-mcp']){

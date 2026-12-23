@@ -59,9 +59,11 @@ window.installRedactorNativeSave = invoke => {
                 folders.replaceChildren(...data.entries.map(entry=>{
                   const folder=button('📁 '+entry.name,()=>load(entry.path));folder.setAttribute('aria-label','进入文件夹 '+entry.name);folder.style.cssText='text-align:left;overflow-wrap:anywhere;white-space:normal';return folder;
                 }));
-                if(!data.entries.length){const empty=doc.createElement('span');empty.textContent='本文件夹下没有可显示的子文件夹。';folders.append(empty);}
+                if(!data.entries.length&&!data.unavailable){const empty=doc.createElement('span');empty.textContent='本文件夹下没有可显示的子文件夹。';folders.append(empty);}
                 pages.hidden=data.offset===0&&data.next_offset===null;pages.style.display=pages.hidden?'none':'flex';
-                status.textContent=data.writable?'浏览不会更改保存位置；点击“选择当前文件夹”后生效。':'此文件夹不可写入，请继续浏览其他位置。';
+                status.textContent=data.unavailable?'无法读取此文件夹。请返回上一级或选择其他位置；原保存位置仍有效。':
+                  (data.fallback?'原位置暂时无法读取，已打开可浏览的位置。':'')+
+                  (data.writable?'浏览不会更改保存位置；点击“选择当前文件夹”后生效。':'此文件夹不可写入，请继续浏览其他位置。');
                 restoreControls();
               }catch{if(!closed&&request===navigation){status.textContent='无法打开此文件夹。可返回上一级或选择其他位置；原保存位置仍有效。';restoreControls();}}
             };

@@ -2162,6 +2162,13 @@ class AppHandler(BaseHTTPRequestHandler):
                 if ext not in (".docx", ".pdf", ".txt", ".md", ".xlsx"):
                     self._send_json({"ok": False, "error": f"暂不支持 {ext} 文件"}, 400)
                     return
+                if ext in (".txt", ".md"):
+                    try:
+                        D.validate_text_bytes(fld["data"])
+                    except D.TextImportError as exc:
+                        self._send_json({"ok": False, "code": exc.code,
+                                         "error": str(exc)}, 400)
+                        return
                 if mode == "redact":
                     policy_selection = (mp.get("redaction_policy", {}).get("data") or
                                         b"").decode("utf-8").strip()

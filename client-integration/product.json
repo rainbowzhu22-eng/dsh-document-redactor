@@ -1,7 +1,7 @@
 {
   "name": "文书脱敏工作台",
-  "version": "1.7.0",
-  "engine": "1.7.0",
+  "version": "1.7.1-rc.1",
+  "engine": "1.7.1-rc.1",
   "formats": [
     "DOCX",
     "PDF",
@@ -84,9 +84,9 @@
   },
   "distributions": {
     "single_public_version": true,
-    "workbuddy": "document-redactor-1.7.0-workbuddy.tar.gz",
-    "kimi_codex_macos": "document-redactor-1.7.0-kimi-codex-macos.tar.gz",
-    "dsh": "dsh-document-redactor-1.7.0.tgz",
+    "workbuddy": "document-redactor-1.7.1-rc.1-workbuddy.tar.gz",
+    "kimi_codex_macos": "document-redactor-1.7.1-rc.1-kimi-codex-macos.tar.gz",
+    "dsh": "dsh-document-redactor-1.7.1-rc.1.tgz",
     "format": "Existing tar.gz/TGZ paths; no unsolicited ZIP"
   },
   "runtime_sources": {
@@ -114,20 +114,20 @@
   },
   "engine_changes": {
     "client.js": "f7fbe8425e725d4e7a40e92afa08c52ef6c29607d1010c40f7a446a7335ccd8a",
-    "core/RETURN-MERGE.json": "90636e11d0c73cb6dbd973eedf4855680296a7d38caf6b7cf086d38410278916",
+    "core/RETURN-MERGE.json": "79b8882eec7be30321ede3bfef9b9deea91868eb66977a638f8d90694c06d9fb",
     "core/references/使用说明.md": "efd5c2d2e1129ed7810fd7631e56adaafc30f78eadcff1e97efd0d894902e975",
     "core/references/脱敏规则清单.md": "ba6e51ed2e801bfc0a0e5b3f0f95745eb27c40ee30e17e6a6370065d27067d42",
-    "core/scripts/contract_app_server.py": "d0c17b9494eb9c2215a2c8122136f3f0822d263588f4d51a56ea2412dbfecbcc",
+    "core/scripts/contract_app_server.py": "8e5d4a745976d5761acf3aa18a96b2f9b50b60b5abac2852907a00b75f866681",
     "core/scripts/contract_app_ui.py": "ef1aab89501b627937715ee5f7e6a46dc7157c88fe991c7161c8b15c674688d2",
     "core/scripts/contract_pdf_project.py": "283929b2223e14b4a7198ff6be07cbbf527a64249e491175bfa7cb0d47078ac0",
     "core/scripts/contract_pdf_ui.py": "853f0c92d7265d19583b9e46f72f8626b0f5b5bb8b5653dc3af250ba028a6011",
     "core/scripts/contract_review_ext.py": "447b3b09168263b270e201e6c2c8836ced93f996bf31093ce8c2c0dbe6732ba4",
-    "core/scripts/contract_sensitive_detector.py": "89d14400fd2107977363c57737f50088681ea71a7b20436e05501be071683e11",
+    "core/scripts/contract_sensitive_detector.py": "f79ec899ec81e9f4da7b8c18df4391c10edbbd97f0bf12d33a5e3e815dc6e9ff",
     "index.js": "6cc4bba6e1b946e8edbf1d12d456da9d3a5ef4565c849d8e882b7ade37bf60b7",
     "presentation.py": "64b7b2c0ab132cc4e98a0cdaf871de2deacb5997ad5bbafd27e2a6109e84661d",
     "runtime.js": "1194560b6907b7816f7f5f3d02f306c9add66398f25a2c42eb3389effe84a174",
     "core/scripts/contract_review_history.py": "b6d51c4e252d0ff84da4015bd14a2fce1fdad2e31f772adcc34b2b9f3b463078",
-    "native-export.js": "c742dd6f3690820f8b63fab18da57dce97089bc0758d11e5125764a1b4b9957d",
-    "native-save.js": "1b22700feafcdd840de78260b66aa18eb2a3b6b2df6591948b16e03d9d66b181"
+    "native-export.js": "4028a05b23fbefaa1321b64c54f4d68ad86cd28c05a60246f15298ae3b10f394",
+    "native-save.js": "5e229d9b95746422e77d25ce6bee8508fd5fcd2aff3f015c068d09c014275a12"
   }
 }

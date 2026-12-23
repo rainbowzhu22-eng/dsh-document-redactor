@@ -44,7 +44,7 @@ export async function openExport(root,alias) {
   return {opened:true};
 }
 
-export function createNativeExports(root,{open=openLocal,homeDirectory=homedir()}={}) {
+export function createNativeExports(root,{open=openLocal,homeDirectory=homedir(),readDirectory=readdir}={}) {
   let directory=null;
   let shortcuts;
   const records=new Map();
@@ -77,17 +77,39 @@ export function createNativeExports(root,{open=openLocal,homeDirectory=homedir()
       }
       const locations=await shortcuts;
       const target=path===undefined?(directory||locations.find(item=>item.label==='下载')?.path||homeDirectory):path;
-      if(typeof target!=='string'||!isAbsolute(target)||/[\x00\r\n]/.test(target))throw Error('INVALID_DIRECTORY');
-      const actual=await realpath(target);await checkedDirectory(actual);
-      // Folder names only, one level at a time; never return file names or contents.
-      const folders=(await readdir(actual,{withFileTypes:true}))
-        .filter(entry=>entry.isDirectory()&&!entry.name.startsWith('.')&&!/[\x00\r\n]/.test(entry.name))
-        .sort((a,b)=>a.name.localeCompare(b.name,'zh',{numeric:true}));
-      let writable=true;try{await access(actual,constants.W_OK);}catch{writable=false;}
-      return {path:actual,parent:dirname(actual)===actual?null:dirname(actual),writable,
-        entries:folders.slice(offset,offset+100).map(entry=>({name:entry.name,path:join(actual,entry.name)})),
-        offset,next_offset:offset+100<folders.length?offset+100:null,shortcuts:locations,
-        drives:process.platform==='win32'?Array.from({length:26},(_,i)=>String.fromCharCode(65+i)+':\\'):[]};
+      const list=async target=>{
+        if(typeof target!=='string'||!isAbsolute(target)||/[\x00\r\n]/.test(target))throw Error('INVALID_DIRECTORY');
+        const actual=await realpath(target);await checkedDirectory(actual);
+        const navigation={path:actual,parent:dirname(actual)===actual?null:dirname(actual),shortcuts:locations,
+          drives:process.platform==='win32'?Array.from({length:26},(_,i)=>String.fromCharCode(65+i)+':\\'):[]};
+        // Folder names only, one level at a time; never return file names or contents.
+        let entries;
+        try{entries=await readDirectory(actual,{withFileTypes:true});}
+        catch(error){
+          if(!['EACCES','EPERM'].includes(error.code))throw error;
+          return {...navigation,unavailable:true,writable:false,entries:[],offset:0,next_offset:null};
+        }
+        const folders=entries
+          .filter(entry=>entry.isDirectory()&&!entry.name.startsWith('.')&&!/[\x00\r\n]/.test(entry.name))
+          .sort((a,b)=>a.name.localeCompare(b.name,'zh',{numeric:true}));
+        let writable=true;try{await access(actual,constants.W_OK);}catch{writable=false;}
+        return {...navigation,writable,
+          entries:folders.slice(offset,offset+100).map(entry=>({name:entry.name,path:join(actual,entry.name)})),
+          offset,next_offset:offset+100<folders.length?offset+100:null};
+      };
+      if(path!==undefined)return list(target);
+      // A desktop process can stat Downloads but still lack permission to read it.
+      // Start in a readable location without changing the saved destination.
+      let unavailable;
+      for(const candidate of new Set([target,homeDirectory,parse(homeDirectory).root])){
+        try{
+          const view=await list(candidate);
+          if(!view.unavailable)return {...view,...(candidate!==target?{fallback:true}:{})};
+          unavailable ||= view;
+        }catch(error){if(!['ENOENT','ENOTDIR','EACCES','EPERM'].includes(error.code))throw error;}
+      }
+      if(unavailable)return unavailable;
+      throw Error('INVALID_DIRECTORY');
     },
     async setDirectory(path){
       if(typeof path!=='string'||!isAbsolute(path)||/[\x00\r\n]/.test(path))throw Error('INVALID_DIRECTORY');
