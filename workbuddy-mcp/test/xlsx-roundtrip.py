@@ -10,7 +10,9 @@ import urllib.request
 import zipfile
 from xml.etree import ElementTree as ET
 
-settings = json.load(sys.stdin)
+# Node writes UTF-8 JSON to the pipe; Windows text stdin may use a legacy code
+# page, including under -I. Decode bytes explicitly so CJK install paths survive.
+settings = json.loads(sys.stdin.buffer.read().decode('utf-8'))
 origin, cookie = settings['origin'], settings['cookie']
 output = Path(settings['output']); output.mkdir(parents=True, exist_ok=True)
 sha = lambda raw: hashlib.sha256(raw).hexdigest()
