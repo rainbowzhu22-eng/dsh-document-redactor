@@ -1,6 +1,6 @@
 {
   "name": "xingchen-workbuddy-document-redactor",
-  "version": "1.7.0",
+  "version": "1.7.1",
   "description": "Local document redaction and human review in WorkBuddy",
   "type": "module",
   "license": "MIT",

@@ -1,10 +1,12 @@
-# 文书脱敏工作台 1.7.0
+# 文书脱敏工作台 1.7.1
+
+**1.7.1更新：** 修复含公式Excel导出及历史选项保存；同步服务版本并补充本机日志，增加文件格式检查，改善保存目录受限时的返回和重新选择。
 
 **1.7.0更新：** 新增直接浏览并选择保存目录，识别明细逐处取消与同值处理，历史记录查看当次导出选项；修复判决姓名漏检、法院名称误遮及PDF跨行案号，并保留1.6.3的Word控件和图片描述修复。
 
 把文书里的姓名、手机、邮箱等换成代号，或遮盖PDF中的敏感内容。您先检查，再决定导出。支持Word、PDF、TXT、Markdown、Excel，始终免费，普通处理在本机完成。
 
-[安装与使用图文教程](https://xingchendata.com/dsh-document-redactor.html) · [下载1.7.0](https://github.com/rainbowzhu22-eng/dsh-document-redactor/releases/tag/v1.7.0)
+[安装与使用图文教程](https://xingchendata.com/dsh-document-redactor.html) · [下载1.7.1](https://github.com/rainbowzhu22-eng/dsh-document-redactor/releases/tag/v1.7.1)
 
 ## 选您正在用的软件
 

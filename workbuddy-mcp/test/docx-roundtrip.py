@@ -7,7 +7,7 @@ import urllib.request
 import zipfile
 from xml.etree import ElementTree as ET
 
-settings = json.load(sys.stdin)
+settings = json.loads(sys.stdin.buffer.read().decode('utf-8'))
 origin, cookie = settings['origin'], settings['cookie']
 source = Path(settings['source'])
 output = Path(settings['output'])

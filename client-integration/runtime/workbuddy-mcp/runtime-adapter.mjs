@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { openSync, closeSync } from 'node:fs';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { LocalRuntime } from './engine.mjs';
@@ -6,10 +7,14 @@ import { ADAPTER, PACKAGE } from './paths.mjs';
 
 export class WorkBuddyRuntime extends LocalRuntime {
   launch(python, signal) {
-    const child = spawn(python, ['-B', join(ADAPTER, 'serve_workbench.py'), this.root, PACKAGE], {
-      stdio: ['pipe', 'pipe', 'ignore'], detached: process.platform !== 'win32', windowsHide: true,
-      env: { ...process.env, PYTHONUNBUFFERED: '1', PYTHONDONTWRITEBYTECODE: '1' },
-    });
+    const logFd = openSync(join(this.root, 'service.log'), 'a', 0o600);
+    let child;
+    try {
+      child = spawn(python, ['-B', join(ADAPTER, 'serve_workbench.py'), this.root, PACKAGE], {
+        stdio: ['pipe', 'pipe', logFd], detached: process.platform !== 'win32', windowsHide: true,
+        env: { ...process.env, PYTHONUNBUFFERED: '1', PYTHONDONTWRITEBYTECODE: '1' },
+      });
+    } finally { closeSync(logFd); }
     let forceTimer;
     const cancel = () => {
       if (child.exitCode !== null || child.signalCode !== null || !child.pid) return;

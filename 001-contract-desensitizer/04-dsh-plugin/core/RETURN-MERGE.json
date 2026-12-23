@@ -4,7 +4,7 @@
   "baseline_manifest_sha256": "3c2708d865bb2aaed69a799811f9c0bdd43d1eec7c4c655f4ae27af79b361e83",
   "return_zip_sha256": "aa40bebaa418db68be5cf459bdf5792ef97830de6bd1c847475516f7cb40d191",
   "return_tgz_sha256": "622863226ba204c08e28c20a31213ae36ee5499d408342009972df711138de65",
-  "local_candidate_version": "1.7.0",
+  "local_candidate_version": "1.7.1",
   "source_status": "main-thread-native-initialization-before-pdf-recovery-candidate",
   "preserved": [
     "original R99 provenance, rule template, license and engine selftest entrypoints",
@@ -48,7 +48,7 @@
     "references/使用说明.md": "efd5c2d2e1129ed7810fd7631e56adaafc30f78eadcff1e97efd0d894902e975",
     "references/第三方组件与许可声明.md": "cc98946e14db9836226e774efce09ddda80c7abb25cdaa9de8a13dc99776f1c8",
     "references/脱敏规则清单.md": "ba6e51ed2e801bfc0a0e5b3f0f95745eb27c40ee30e17e6a6370065d27067d42",
-    "scripts/contract_app_server.py": "d0c17b9494eb9c2215a2c8122136f3f0822d263588f4d51a56ea2412dbfecbcc",
+    "scripts/contract_app_server.py": "182b6acca2c90b5f06fc6571df49f289a59314c300285a7785f1009efdabbbe7",
     "scripts/contract_app_ui.py": "ef1aab89501b627937715ee5f7e6a46dc7157c88fe991c7161c8b15c674688d2",
     "scripts/contract_docx_comments.py": "2f3c17fdeaa136bf1f803de5f57334eb4bc93dcf3c3f820eb82b8f3675f45f32",
     "scripts/contract_docx_revisions.py": "998b8fae01cb2414e8af98b92fe4169d082e63f8f2ce420b2d650da05e385838",
@@ -59,7 +59,7 @@
     "scripts/contract_redaction_policy.py": "a446588d551e86d597503c796a28c582bc7a6c40dca0945d5104bfdc1bbd3349",
     "scripts/contract_redactor.py": "29e67d5f485347f5f3350b43767eee78a1dca9a5e0bbe0620d4324a5662818f8",
     "scripts/contract_review_ext.py": "447b3b09168263b270e201e6c2c8836ced93f996bf31093ce8c2c0dbe6732ba4",
-    "scripts/contract_sensitive_detector.py": "89d14400fd2107977363c57737f50088681ea71a7b20436e05501be071683e11",
+    "scripts/contract_sensitive_detector.py": "f79ec899ec81e9f4da7b8c18df4391c10edbbd97f0bf12d33a5e3e815dc6e9ff",
     "scripts/contract_ui_notices.py": "6bec95f98878d9557596b6ceea662f02cab86f34c4b626fc875b725988a8f823",
     "scripts/launcher/README.md": "be24deca73ed71da7eea3133a394ecd921b24d0d4e2c79e43f9ac0e11743b209",
     "scripts/launcher/start.py": "bc20f86c3c8e3758eb9ab0d71e280ad62eda7f88e65f9300545d233cd78d9f48",
@@ -73,7 +73,7 @@
     "scripts/contract_xlsx_ui.py": "49fccee4affaf3b69fdd9464fe1beb79f15a032aa082ab179f3b676e821f3ab3",
     "scripts/contract_xlsx_amounts.py": "98c58102e13a00e3598a8c9ea018d4c1687d5dd01e16cec46702e3bf215afa77",
     "scripts/contract_export_errors.py": "4a2f663f5568d85a15bf55f4ed8f89813b70c97e880e3f622101687b55a0a940",
-    "scripts/contract_review_history.py": "b6d51c4e252d0ff84da4015bd14a2fce1fdad2e31f772adcc34b2b9f3b463078"
+    "scripts/contract_review_history.py": "839e860cbc16000a2f3f1fd9447a383b5d09dafa627cbbd59996b73804e24dc4"
   },
   "adapter_fix": "client.js: allow native mapping confirmation dialogs in the local processing iframe",
   "contribution_20261112": {
@@ -107,5 +107,15 @@
       "024 control layout",
       "025 drawing metadata"
     ]
+  },
+  "repair_1_7_1_candidate": {
+    "base": "1.7.0",
+    "scope": [
+      "REDACT-ITER-041@1",
+      "REDACT-ITER-040@1 native permission followup",
+      "REDACT-ITER-042@1 Excel formula export, package version, service logging"
+    ],
+    "published": false,
+    "target_release": "1.7.1"
   }
 }

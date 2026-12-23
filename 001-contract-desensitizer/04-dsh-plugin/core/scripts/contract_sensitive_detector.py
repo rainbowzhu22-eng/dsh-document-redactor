@@ -1510,9 +1510,34 @@ def extract_pdf(path: str) -> Document:
 
 # ----------------------------------------------------------------- TXT ---------
 
+class TextImportError(ValueError):
+    def __init__(self, code: str, message: str):
+        super().__init__(message)
+        self.code = code
+
+
+def validate_text_bytes(raw: bytes) -> str:
+    """Reject binary/undecodable input before it can become a text review."""
+    signatures = (b"PK\x03\x04", b"PK\x05\x06", b"PK\x07\x08",
+                  b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1", b"\x89PNG\r\n\x1a\n",
+                  b"\xff\xd8\xff", b"GIF87a", b"GIF89a", b"\x1f\x8b", b"\x7fELF")
+    if raw.startswith(signatures) or raw.lstrip().startswith(b"%PDF-"):
+        raise TextImportError("TEXT_FILE_BINARY",
+                              "此文件实际是文档、图片或压缩文件，不能作为 TXT／Markdown 读取。请保留原扩展名并上传；Word 请使用 .docx，PDF 请使用 .pdf。")
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        raise TextImportError("TEXT_ENCODING_UNSUPPORTED",
+                              "此文件不是可读取的 UTF-8 文本，已停止导入以免产生乱码。文本请另存为 UTF-8；Word、PDF、Excel 请保留原扩展名上传。") from None
+    if any(ord(char) < 32 and char not in "\t\r\n\v\f" for char in text):
+        raise TextImportError("TEXT_FILE_BINARY",
+                              "此文件包含非文本数据，已停止导入以免产生乱码。请使用原文件格式上传；文本请另存为 UTF-8。")
+    return text
+
+
 def extract_text_file(path: str) -> Document:
-    with open(path, "r", encoding="utf-8", errors="replace") as f:
-        raw = f.read()
+    with open(path, "rb") as f:
+        raw = validate_text_bytes(f.read())
     blocks = [Block(text=line, block_type="line", location=f"第 {i} 行")
               for i, line in enumerate(raw.splitlines(), 1) if line.strip()]
     if not blocks:
