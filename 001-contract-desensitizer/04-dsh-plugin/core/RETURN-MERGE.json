@@ -4,7 +4,7 @@
   "baseline_manifest_sha256": "3c2708d865bb2aaed69a799811f9c0bdd43d1eec7c4c655f4ae27af79b361e83",
   "return_zip_sha256": "aa40bebaa418db68be5cf459bdf5792ef97830de6bd1c847475516f7cb40d191",
   "return_tgz_sha256": "622863226ba204c08e28c20a31213ae36ee5499d408342009972df711138de65",
-  "local_candidate_version": "1.7.1",
+  "local_candidate_version": "1.7.2",
   "source_status": "main-thread-native-initialization-before-pdf-recovery-candidate",
   "preserved": [
     "original R99 provenance, rule template, license and engine selftest entrypoints",
@@ -41,7 +41,8 @@
     "REDACT-ITER-027@1: initialize NumPy/Pillow/PDFium/image detector modules on the service main thread before watchdog, HTTP, recovery or OCR prewarm threads; do not bind/recover on initialization failure. Synthetic 18-page recovery passed local tests; Windows validation pending.",
     "REDACT-ITER-027@1: Windows OCR whitespace coordinates are None; image/character-span geometry validates boxes and slices aligned text before removing whitespace boxes, preventing page-wide TypeError without inventing nonspace coordinates.",
     "1.6.1: associate exact local exports with their stored restoration maps; allow explicit local-project restore for edited documents",
-    "1.6.2: keep review filters and export results in page flow; normalize retained native save notices; reserve embedded host bottom clearance"
+    "1.6.2: keep review filters and export results in page flow; normalize retained native save notices; reserve embedded host bottom clearance",
+    "Show the actual running service version on every workbench page for screenshot-based support"
   ],
   "files": {
     "SKILL.md": "5426d6701fbf27f7ae4a65533e287a20048db1078aaf2e7c02b13c0022009f0f",

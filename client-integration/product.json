@@ -1,7 +1,7 @@
 {
   "name": "文书脱敏工作台",
-  "version": "1.7.1",
-  "engine": "1.7.1",
+  "version": "1.7.2",
+  "engine": "1.7.2",
   "formats": [
     "DOCX",
     "PDF",
@@ -84,9 +84,9 @@
   },
   "distributions": {
     "single_public_version": true,
-    "workbuddy": "document-redactor-1.7.1-workbuddy.tar.gz",
-    "kimi_codex_macos": "document-redactor-1.7.1-kimi-codex-macos.tar.gz",
-    "dsh": "dsh-document-redactor-1.7.1.tgz",
+    "workbuddy": "document-redactor-1.7.2-workbuddy.tar.gz",
+    "kimi_codex_macos": "document-redactor-1.7.2-kimi-codex-macos.tar.gz",
+    "dsh": "dsh-document-redactor-1.7.2.tgz",
     "format": "Existing tar.gz/TGZ paths; no unsolicited ZIP"
   },
   "runtime_sources": {
@@ -114,7 +114,7 @@
   },
   "engine_changes": {
     "client.js": "f7fbe8425e725d4e7a40e92afa08c52ef6c29607d1010c40f7a446a7335ccd8a",
-    "core/RETURN-MERGE.json": "cea50f2adb7b77f4275c89e56d25fbdb1ee3273cb24f66021b77519db9573290",
+    "core/RETURN-MERGE.json": "f9c7bf1f57a2a3de15d6d46ef2e4416ab0f8678f0bbc004ad60e2c4efa91ef26",
     "core/references/使用说明.md": "efd5c2d2e1129ed7810fd7631e56adaafc30f78eadcff1e97efd0d894902e975",
     "core/references/脱敏规则清单.md": "ba6e51ed2e801bfc0a0e5b3f0f95745eb27c40ee30e17e6a6370065d27067d42",
     "core/scripts/contract_app_server.py": "182b6acca2c90b5f06fc6571df49f289a59314c300285a7785f1009efdabbbe7",
@@ -124,10 +124,11 @@
     "core/scripts/contract_review_ext.py": "447b3b09168263b270e201e6c2c8836ced93f996bf31093ce8c2c0dbe6732ba4",
     "core/scripts/contract_sensitive_detector.py": "f79ec899ec81e9f4da7b8c18df4391c10edbbd97f0bf12d33a5e3e815dc6e9ff",
     "index.js": "6cc4bba6e1b946e8edbf1d12d456da9d3a5ef4565c849d8e882b7ade37bf60b7",
-    "presentation.py": "64b7b2c0ab132cc4e98a0cdaf871de2deacb5997ad5bbafd27e2a6109e84661d",
+    "presentation.py": "128c098dac6cfb19e1e9bf169eac0625cab3eaed29b0f841de322643c1213603",
     "runtime.js": "1194560b6907b7816f7f5f3d02f306c9add66398f25a2c42eb3389effe84a174",
     "core/scripts/contract_review_history.py": "839e860cbc16000a2f3f1fd9447a383b5d09dafa627cbbd59996b73804e24dc4",
     "native-export.js": "4028a05b23fbefaa1321b64c54f4d68ad86cd28c05a60246f15298ae3b10f394",
-    "native-save.js": "5e229d9b95746422e77d25ce6bee8508fd5fcd2aff3f015c068d09c014275a12"
+    "native-save.js": "5e229d9b95746422e77d25ce6bee8508fd5fcd2aff3f015c068d09c014275a12",
+    "workbench.css": "b45a7d134be84c02f6033a97f74992099bb620ded76eff7230e67d12d772845c"
   }
 }
