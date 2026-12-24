@@ -2,6 +2,7 @@
 from pathlib import Path
 import re
 import os
+import html
 
 
 DATA_AND_AI = """<h2>数据处理与 AI 使用</h2>
@@ -43,7 +44,20 @@ def reword_boundaries(body):
 
 
 def install(server):
+    import contract_app_ui
+
     base = Path(__file__).resolve().parent
+    running_version = getattr(server, 'APP_VERSION', 'unknown')
+    if not isinstance(running_version, str) or not re.fullmatch(
+            r'[0-9]+\.[0-9]+\.[0-9]+(?:[-+][0-9A-Za-z.+-]+)?', running_version):
+        running_version = 'unknown'
+    # The page and its footer use the version loaded by this running service.
+    contract_app_ui.APP_VERSION = running_version
+    version_text = ('当前运行 v' + running_version) if running_version != 'unknown' else '运行版本未确认'
+    version_bar = ('<div id="redactor-running-version" class="redactor-running-version" '
+                   'aria-label="工作台运行版本" data-running-version="'
+                   + html.escape(running_version, quote=True) + '">'
+                   '<span>文书脱敏工作台</span><strong>' + html.escape(version_text) + '</strong></div>')
     css = (base / 'workbench.css').read_text(encoding='utf-8')
     script = (base / 'workbench.js').read_text(encoding='utf-8')
     # Share the exact host controller with the local upload page; one maintained policy.
@@ -60,6 +74,8 @@ def install(server):
         if isinstance(body, bytes):
             body = body.decode('utf-8')
         body = reword_boundaries(body)
+        body = re.sub(r'<body\b[^>]*>', lambda match: match.group(0) + version_bar,
+                      body, count=1, flags=re.I)
         body = body.replace('</head>', '<style>' + css + '</style></head>')
         body = body.replace('</body>', '<script>' + native + '</script><script>' + script + '</script></body>')
         return original(self, body, code)

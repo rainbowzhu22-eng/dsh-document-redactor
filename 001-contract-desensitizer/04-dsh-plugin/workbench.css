@@ -1,5 +1,8 @@
 /* Keep the frozen R99 visual language. The host shell and embedded pages use
    the same font scale, blue/purple primary actions, surfaces and card geometry. */
+.redactor-running-version{position:sticky;top:0;z-index:60;display:flex;justify-content:flex-end;align-items:center;gap:14px;flex-wrap:wrap;padding:7px 26px;border-bottom:1px solid #ded7e8;background:#fff;color:#5b4085;font:13px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+.redactor-running-version strong{font-weight:650;white-space:nowrap}
+@media(max-width:600px){.redactor-running-version{padding:7px 12px;gap:8px;justify-content:space-between}}
 .dsh-workbench{font-family:var(--ff);font-size:14.5px;line-height:1.72;color:var(--ink);background:var(--bg)}
 .dsh-workbench .topbar{display:none}
 .dsh-workbench .topbar-in{max-width:1260px;min-height:34px;padding:4px 26px}
